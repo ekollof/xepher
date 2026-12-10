@@ -896,7 +896,10 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
     // Per §4.3, when we receive <presence type='subscribe'> containing
     // <moved xmlns='urn:xmpp:moved:1'><old-jid>…</old-jid></moved>, the
     // sender's new JID is pres.from->bare and the old JID is in <old-jid>.
-    // We display a notice; full verification (PEP fetch) is left to the user.
+    // When the old JID is a roster contact with an approved subscription,
+    // verify by fetching its published moved statement (PEP); the result
+    // is reported in the account buffer. Migration completes via the
+    // normal manual subscription approval — no automatic roster changes.
     if (pres.type && *pres.type == "subscribe")
     {
         const auto presence_view = ::xmpp::StanzaView(stanza);
@@ -905,19 +908,38 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
         {
             const std::string old_jid_str = moved_elem.child("old-jid").text();
             const char *new_jid = pres.from->bare.c_str();
-             if (!old_jid_str.empty() && new_jid)
-             {
-                 weechat::UiPort::for_buffer(account.buffer)->printf_date_tags_network(
-                     0, "xmpp_presence,notify_highlight",
-                     fmt::format("{}Contact {}{}{} has moved to {}{}{} — verify and update your roster",
-                         weechat::RuntimePort::default_runtime().xmpp_color("yellow"),
-                         weechat::RuntimePort::default_runtime().xmpp_color("bold"),
-                         old_jid_str,
-                         weechat::RuntimePort::default_runtime().xmpp_color("reset"),
-                         weechat::RuntimePort::default_runtime().xmpp_color("bold"),
-                         new_jid,
-                         weechat::RuntimePort::default_runtime().xmpp_color("reset")));
-             }
+            if (!old_jid_str.empty() && new_jid)
+            {
+                weechat::UiPort::for_buffer(account.buffer)->printf_date_tags_network(
+                    0, "xmpp_presence,notify_highlight",
+                    fmt::format("{}Contact {}{}{} has moved to {}{}{} — verify and update your roster",
+                        weechat::RuntimePort::default_runtime().xmpp_color("yellow"),
+                        weechat::RuntimePort::default_runtime().xmpp_color("bold"),
+                        old_jid_str,
+                        weechat::RuntimePort::default_runtime().xmpp_color("reset"),
+                        weechat::RuntimePort::default_runtime().xmpp_color("bold"),
+                        new_jid,
+                        weechat::RuntimePort::default_runtime().xmpp_color("reset")));
+
+                if (auto roster_it = account.roster.find(old_jid_str);
+                    roster_it != account.roster.end()
+                    && (roster_it->second.subscription == "from"
+                        || roster_it->second.subscription == "both"))
+                {
+                    const std::string verify_id = stanza::uuid(account.context);
+                    account.moved_queries[verify_id] =
+                        {std::string(new_jid), old_jid_str, account.buffer};
+                    auto iq = stanza::iq()
+                        .type("get")
+                        .from(account.jid())
+                        .to(old_jid_str)
+                        .id(verify_id)
+                        .pubsub(stanza::xep0060::pubsub().items(
+                            stanza::xep0060::items("urn:xmpp:moved:1")
+                                .item(stanza::xep0060::item().id("current"))));
+                    account.connection.send(iq.build(account.context).get());
+                }
+            }
         }
     }
 

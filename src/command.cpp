@@ -633,6 +633,22 @@ void command__init()
         weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /setavatar");
 
     hook = weechat_hook_command(
+        "moved",
+        N_("publish a moved statement or notify contacts of an account move (XEP-0283)"),
+        N_("<publish|notify> <jid>"),
+        N_("publish <new-jid>: on the OLD account, publish a moved statement\n"
+           "  (PEP urn:xmpp:moved:1) that contacts use to verify the move\n"
+           "notify <old-jid>: on the NEW account, send subscription requests with\n"
+           "  <moved><old-jid> to the old account's subscribed roster contacts\n"
+           "  (both accounts must be configured in this session)\n\n"
+           "Examples:\n"
+           "  /moved publish juliet@capulet.example\n"
+           "  /moved notify juliet@im.example.net"),
+        "publish|notify", &command__moved, nullptr, nullptr);
+    if (!hook)
+        weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /moved");
+
+    hook = weechat_hook_command(
         "buzz",
         N_("request a contact's attention (XEP-0224)"),
         N_(""),

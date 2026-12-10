@@ -644,3 +644,137 @@ int command__setavatar(const void *pointer, void *data,
 
     return WEECHAT_RC_OK;
 }
+
+// /moved publish <new-jid> | notify <old-jid>  (XEP-0283)
+// publish: on the OLD account, publish the moved statement contacts use
+//          to verify a migration.
+// notify:  on the NEW account, send subscription requests carrying
+//          <moved><old-jid> to the old account's roster contacts (both
+//          accounts must be configured; the old one's roster is read
+//          from its connected session state).
+int command__moved(const void *pointer, void *data,
+                   struct t_gui_buffer *buffer, int argc,
+                   char **argv, char **argv_eol)
+{
+    weechat::account *ptr_account = nullptr;
+    weechat::channel *ptr_channel = nullptr;
+
+    (void) pointer;
+    (void) data;
+    (void) argv_eol;
+
+    buffer__get_account_and_channel(buffer, &ptr_account, &ptr_channel);
+
+    if (!ptr_account)
+        return WEECHAT_RC_ERROR;
+
+    auto ui = weechat::UiPort::for_buffer(buffer);
+
+    if (!ptr_account->connected())
+    {
+        ui->printf_error("xmpp: you are not connected to server");
+        return WEECHAT_RC_OK;
+    }
+
+    if (argc < 3)
+    {
+        ui->printf_error(fmt::format(
+            "{}: usage: /moved publish <new-jid>\n"
+            "       /moved notify <old-jid>",
+            argv[0]));
+        return WEECHAT_RC_OK;
+    }
+
+    const std::string subcommand(argv[1]);
+    const std::string target_bare =
+        ::jid(nullptr, std::string(argv[2])).bare;
+    if (target_bare.empty() || !target_bare.contains('@'))
+    {
+        ui->printf_error(fmt::format(
+            "{}: /moved: <jid> must be a bare JID (user@domain)", argv[0]));
+        return WEECHAT_RC_OK;
+    }
+
+    if (subcommand == "publish")
+    {
+        auto statement = stanza::xep0283::moved_statement(target_bare);
+        auto iq = stanza::iq()
+            .type("set")
+            .id(stanza::uuid(ptr_account->context))
+            .from(ptr_account->jid())
+            .pubsub(stanza::xep0060::pubsub().publish(
+                stanza::xep0060::publish("urn:xmpp:moved:1")
+                    .item(stanza::xep0060::item()
+                              .id("current")
+                              .payload(statement))));
+        ptr_account->connection.send(iq.build(ptr_account->context).get());
+        ui->printf_network(fmt::format(
+            "Moved statement published: {} → {}. Now connect the new "
+            "account and run /moved notify {} there to inform contacts.",
+            ::jid(nullptr, ptr_account->jid()).bare, target_bare,
+            ::jid(nullptr, ptr_account->jid()).bare));
+        return WEECHAT_RC_OK;
+    }
+
+    if (subcommand == "notify")
+    {
+        weechat::account *old_account = nullptr;
+        for (auto &[name, acc] : weechat::accounts)
+        {
+            if (weechat_strcasecmp(
+                    ::jid(nullptr, acc.jid()).bare.c_str(),
+                    target_bare.c_str()) == 0)
+            {
+                old_account = &acc;
+                break;
+            }
+        }
+        if (!old_account)
+        {
+            ui->printf_error(fmt::format(
+                "{}: /moved notify: old account {} is not configured in this session",
+                argv[0], target_bare));
+            return WEECHAT_RC_OK;
+        }
+
+        const std::string own_bare =
+            ::jid(nullptr, ptr_account->jid()).bare;
+        int notified = 0;
+        for (const auto &[contact_jid, item] : old_account->roster)
+        {
+            if (item.subscription.empty() || item.subscription == "none")
+                continue;
+            if (weechat_strcasecmp(contact_jid.c_str(), own_bare.c_str()) == 0)
+                continue;
+            auto pres = stanza::presence()
+                .type("subscribe")
+                .from(ptr_account->jid())
+                .to(contact_jid);
+            auto notification =
+                stanza::xep0283::moved_notification(target_bare);
+            pres.child(notification);
+            ptr_account->connection.send(pres.build(ptr_account->context).get());
+            ++notified;
+        }
+        if (notified == 0)
+        {
+            ui->printf_error(fmt::format(
+                "{}: /moved notify: no subscribed contacts found on the old account "
+                "(is it connected so its roster is loaded?)",
+                argv[0]));
+        }
+        else
+        {
+            ui->printf_network(fmt::format(
+                "Sent moved notification ({} → {}) to {} contact(s). "
+                "Contacts verify against the statement on the old account "
+                "before approving.",
+                target_bare, own_bare, notified));
+        }
+        return WEECHAT_RC_OK;
+    }
+
+    ui->printf_error(fmt::format(
+        "{}: /moved: subcommand must be publish or notify", argv[0]));
+    return WEECHAT_RC_OK;
+}

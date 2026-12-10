@@ -65,6 +65,7 @@ int command__retract(COMMAND_ARGS);
 int command__roster(COMMAND_ARGS);
 int command__selfping(COMMAND_ARGS);
 int command__setavatar(COMMAND_ARGS);
+int command__moved(COMMAND_ARGS);
 int command__setvcard(COMMAND_ARGS);
 int command__spoiler(COMMAND_ARGS);
 int command__topic(COMMAND_ARGS);

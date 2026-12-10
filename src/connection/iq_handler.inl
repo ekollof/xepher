@@ -239,6 +239,9 @@ bool weechat::connection::iq_handler(xmpp_stanza_t *stanza, bool top_level)
     if (handle_vcard_iq_event(stanza, own_jid))
         return true;
 
+    if (handle_moved_iq_event(stanza))
+        return true;
+
     if (handle_vcard4_pubsub_iq_event(stanza, own_jid))
         return true;
 

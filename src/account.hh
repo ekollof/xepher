@@ -358,6 +358,14 @@ namespace weechat
         };
         std::unordered_map<std::string, setvcard_query_info> setvcard_queries;  // iq_id -> info
 
+        // XEP-0283: pending moved-statement verification fetches
+        struct moved_query_info {
+            std::string new_jid;  // sender of the subscription request
+            std::string old_jid;
+            struct t_gui_buffer *buffer = nullptr;
+        };
+        std::unordered_map<std::string, moved_query_info> moved_queries;  // iq_id -> info
+
         // XEP-0060: pending pubsub item-fetch IQs triggered by <retract> events or /feed.
         // Maps IQ id → fetch context.
         struct pubsub_fetch_info {

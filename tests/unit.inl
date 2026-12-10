@@ -20,7 +20,6 @@
 #include <cstdlib>
 #include <pwd.h>
 #include <unistd.h>
-
 // ── plugin headers (real symbols declared here) ───────────────────────────────
 #include "util.hh"
 #include "message.hh"
@@ -53,6 +52,7 @@
 #include "xmpp/message_sticker_emoji.hh"
 #include "xmpp/message_bob.hh"
 #include "xmpp/message_mentions.hh"
+#include "xmpp/message_moved.hh"
 #include "xmpp/message_omemo.hh"
 #include "xmpp/message_invite.hh"
 #include "xmpp/message_ephemeral.hh"
@@ -4485,5 +4485,56 @@ TEST_CASE("build_channel_search_submit_form preserves returned form")
     xmpp_stanza_release(empty_x);
     CHECK(fallback_xml.contains("<value>dogs</value>"));
     CHECK(fallback_xml.contains("var=\"sinaddress\""));
+}
+
+TEST_CASE("moved statement and gone parsers cross-check")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    xmpp_stanza_t *result = xmpp_stanza_new_from_string(
+        env.ctx,
+        "<iq type='result' from='old@example.net' id='v1'>"
+        "<pubsub xmlns='http://jabber.org/protocol/pubsub'>"
+        "<items node='urn:xmpp:moved:1'><item id='current'>"
+        "<moved xmlns='urn:xmpp:moved:1'>"
+        "<new-jid>user@new.example</new-jid></moved>"
+        "</item></items></pubsub></iq>");
+    REQUIRE(result != nullptr);
+    auto stmt = xmpp::moved_new_jid_from_statement(xmpp::StanzaView(result));
+    REQUIRE(stmt.has_value());
+    CHECK(*stmt == "user@new.example");
+    xmpp_stanza_release(result);
+
+    xmpp_stanza_t *gone2 = xmpp_stanza_new_from_string(
+        env.ctx,
+        "<iq type='error' from='old@example.net' id='v1'>"
+        "<error type='cancel'>"
+        "<gone xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'>xmpp:user%40new.example?x=1</gone>"
+        "</error></iq>");
+    REQUIRE(gone2 != nullptr);
+    auto gone_jid = xmpp::moved_new_jid_from_gone(xmpp::StanzaView(gone2));
+    REQUIRE(gone_jid.has_value());
+    CHECK(*gone_jid == "user@new.example");
+    xmpp_stanza_release(gone2);
+
+    // Builders: statement publish + subscribe notification shapes.
+    auto statement = stanza::xep0283::moved_statement("user@new.example");
+    auto pub = stanza::iq().type("set").id("p1").from("old@example.net")
+        .pubsub(stanza::xep0060::pubsub().publish(
+            stanza::xep0060::publish("urn:xmpp:moved:1")
+                .item(stanza::xep0060::item().id("current")
+                          .payload(statement))));
+    const std::string pub_xml = stanza_to_xml(env.ctx, pub.build(env.ctx).get());
+    CHECK(pub_xml.contains("urn:xmpp:moved:1"));
+    CHECK(pub_xml.contains("<new-jid>user@new.example</new-jid>"));
+
+    auto pres = stanza::presence().type("subscribe")
+        .from("user@new.example/pda").to("romeo@example.net");
+    auto notif = stanza::xep0283::moved_notification("old@example.net");
+    pres.child(notif);
+    const std::string pres_xml = stanza_to_xml(env.ctx, pres.build(env.ctx).get());
+    CHECK(pres_xml.contains("type=\"subscribe\""));
+    CHECK(pres_xml.contains("<old-jid>old@example.net</old-jid>"));
 }
 
