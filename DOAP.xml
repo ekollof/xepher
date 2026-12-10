@@ -549,11 +549,11 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0422.html' />
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.2.0</xmpp:version>
         <xmpp:note
                     xml:lang='en'
-                >Message Fastening - used by Message Moderation (XEP-0425)</xmpp:note>
+                >Message Fastening - generic &lt;apply-to&gt; unwrap on receive: fastened retracts (XEP-0424), corrections (XEP-0308), reactions (XEP-0444), and direct moderation requests (XEP-0425) resolve their target from the apply-to id and apply to the referenced message; moderation requests are sent fastened; urn:xmpp:fasten:0 advertised in caps</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
