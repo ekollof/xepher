@@ -964,6 +964,64 @@ int command__feed(const void *pointer, void *data,
         return WEECHAT_RC_OK;
     }
 
+    // ── /feed create <service> <node> [--open] ─────────────────────────────
+    // XEP-0060 §8.5: create a node, optionally configuring open access.
+    if (subcmd == "create")
+    {
+        if (argc < 4)
+        {
+            ui->printf_error(fmt::format(fmt::runtime(_("{}: usage: /feed create <service-jid> <node> [--open]")), WEECHAT_XMPP_PLUGIN_NAME));
+            return WEECHAT_RC_OK;
+        }
+
+        const std::string svc = argv[2];
+        const std::string node = argv[3];
+        const bool access_open = argc >= 5
+            && std::string_view(argv[4]) == "--open";
+
+        stanza::xep0060::create create_el(node);
+        if (access_open)
+        {
+            stanza::xep0060::configure cfg;
+            cfg.child_spec(stanza::xep0004::form("submit")
+                .add_hidden("FORM_TYPE", "http://jabber.org/protocol/pubsub#node_config")
+                .add_text("pubsub#access_model", "open"));
+            create_el.configure(cfg);
+        }
+        stanza::xep0060::pubsub ps;
+        ps.create(create_el);
+        stanza::iq iq_s;
+        iq_s.id(stanza::uuid(ptr_account->context)).from(ptr_account->jid()).to(svc).type("set");
+        iq_s.pubsub(ps);
+        ptr_account->connection.send(iq_s.build(ptr_account->context).get());
+
+        ui->printf_network(fmt::format("Creating node {}/{}…", svc.c_str(), node.c_str()));
+        return WEECHAT_RC_OK;
+    }
+
+    // ── /feed delete <service> <node> ──────────────────────────────────────
+    // XEP-0060 §8.17: delete a node (owner namespace).
+    if (subcmd == "delete")
+    {
+        if (argc < 4)
+        {
+            ui->printf_error(fmt::format(fmt::runtime(_("{}: usage: /feed delete <service-jid> <node>")), WEECHAT_XMPP_PLUGIN_NAME));
+            return WEECHAT_RC_OK;
+        }
+
+        const std::string svc = argv[2];
+        const std::string node = argv[3];
+
+        stanza::iq iq_s;
+        iq_s.id(stanza::uuid(ptr_account->context)).from(ptr_account->jid()).to(svc).type("set");
+        iq_s.pubsub_owner(stanza::xep0060::pubsub_owner().delete_node(
+            stanza::xep0060::delete_el(node)));
+        ptr_account->connection.send(iq_s.build(ptr_account->context).get());
+
+        ui->printf_network(fmt::format("Deleting node {}/{}…", svc.c_str(), node.c_str()));
+        return WEECHAT_RC_OK;
+    }
+
     // ── /feed repeat <service> <node> <item-id> [comment] ───────────────────
     // XEP-0472 §4.5 boost/repeat: publish a new entry with <link rel='via'>
     // pointing to the original item. The receiving client fetches the original.

@@ -113,12 +113,29 @@ namespace stanza {
             subscriptions& subscription(subscription_el s) { child(s); return *this; }
         };
 
-        // <configure node='...'/>  (XEP-0060 owner use)
+        // <configure node='...'/>  (XEP-0060 owner use); the no-arg form is
+        // for <create> configuration, where the node comes from <create>.
         struct configure : virtual public spec {
+            configure() : spec("configure") {}
             configure(std::string_view node_uri) : spec("configure") {
                 attr("node", node_uri);
             }
             configure& child_spec(spec& s) { child(s); return *this; }
+        };
+
+        // <create node='...'/> — optionally with owner-namespace <configure>
+        struct create : virtual public spec {
+            explicit create(std::string_view node_uri) : spec("create") {
+                attr("node", node_uri);
+            }
+            create& configure(configure c) { child(c); return *this; }
+        };
+
+        // <delete node='...'/> in the pubsub#owner namespace
+        struct delete_el : virtual public spec {
+            explicit delete_el(std::string_view node_uri) : spec("delete") {
+                attr("node", node_uri);
+            }
         };
 
         // <pubsub xmlns='http://jabber.org/protocol/pubsub'>
@@ -131,6 +148,7 @@ namespace stanza {
             pubsub& publish(xep0060::publish p) { child(p); return *this; }
             pubsub& publish_options(xep0060::publish_options p) { child(p); return *this; }
             pubsub& subscribe(xep0060::subscribe s) { child(s); return *this; }
+            pubsub& create(xep0060::create c)     { child(c); return *this; }
             pubsub& unsubscribe(xep0060::unsubscribe s) { child(s); return *this; }
             pubsub& retract(xep0060::retract r) { child(r); return *this; }
             pubsub& subscriptions(xep0060::subscriptions s) { child(s); return *this; }
@@ -144,6 +162,7 @@ namespace stanza {
                 xmlns<jabber_org::protocol::pubsub::owner>();
             }
             pubsub_owner& configure(xep0060::configure c) { child(c); return *this; }
+            pubsub_owner& delete_node(xep0060::delete_el d) { child(d); return *this; }
         };
 
         // Helper: stanza::iq mixin

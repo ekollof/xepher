@@ -4777,3 +4777,31 @@ TEST_CASE("custom emoji substitution and record collection")
     CHECK(records[0].width == 64);
 }
 
+TEST_CASE("pubsub create and delete builders")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    stanza::xep0060::create create_el("urn:xmpp:microblog:0");
+    stanza::xep0060::configure cfg;
+    cfg.child_spec(stanza::xep0004::form("submit")
+        .add_hidden("FORM_TYPE", "http://jabber.org/protocol/pubsub#node_config")
+        .add_text("pubsub#access_model", "open"));
+    create_el.configure(cfg);
+    auto create_iq = stanza::iq().type("set").id("c1").to("pubsub.example.org")
+        .pubsub(stanza::xep0060::pubsub().create(create_el));
+    const std::string create_xml =
+        stanza_to_xml(env.ctx, create_iq.build(env.ctx).get());
+    CHECK(create_xml.contains("<create node=\"urn:xmpp:microblog:0\">"));
+    CHECK(create_xml.contains("pubsub#node_config"));
+    CHECK(create_xml.contains("pubsub#access_model"));
+
+    auto delete_iq = stanza::iq().type("set").id("d1").to("pubsub.example.org")
+        .pubsub_owner(stanza::xep0060::pubsub_owner().delete_node(
+            stanza::xep0060::delete_el("old-node")));
+    const std::string delete_xml =
+        stanza_to_xml(env.ctx, delete_iq.build(env.ctx).get());
+    CHECK(delete_xml.contains("http://jabber.org/protocol/pubsub#owner"));
+    CHECK(delete_xml.contains("<delete node=\"old-node\"/>"));
+}
+
