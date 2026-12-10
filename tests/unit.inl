@@ -2151,16 +2151,33 @@ TEST_CASE("registration forms prefill credentials and submit only namespaced dat
     CHECK_FALSE(std::ranges::any_of(lines, [](std::string_view line) { return line.contains("private-password"); }));
 }
 
-TEST_CASE("registration rejects unsupported captcha and media challenges")
+TEST_CASE("registration accepts data-form captcha challenges")
 {
     unit_strophe_env env;
-    for (const auto xml : {
-        "<query xmlns='jabber:iq:register'><captcha xmlns='urn:xmpp:captcha'/></query>",
-        "<query xmlns='jabber:iq:register'><x xmlns='jabber:x:data' type='form'><field var='FORM_TYPE' type='hidden'><value>urn:xmpp:captcha</value></field></x></query>",
-        "<query xmlns='jabber:iq:register'><x xmlns='jabber:x:data' type='form'><field var='challenge'><media xmlns='urn:xmpp:media-element'/></field></x></query>"}) {
-        auto input = stanza_from_string(env.ctx, xml);
-        CHECK_FALSE(xmpp::registration_form(xmpp::StanzaView(input.get()), "alice", "password"));
-    }
+
+    // The bare <captcha> element protocol remains unsupported.
+    auto bare = stanza_from_string(env.ctx,
+        "<query xmlns='jabber:iq:register'><captcha xmlns='urn:xmpp:captcha'/></query>");
+    CHECK_FALSE(xmpp::registration_form(xmpp::StanzaView(bare.get()), "alice", "password"));
+
+    // Data-form challenges (FORM_TYPE urn:xmpp:captcha + media element)
+    // open in the form editor, which displays the challenge image.
+    auto form_input = stanza_from_string(env.ctx,
+        "<query xmlns='jabber:iq:register'>"
+        "<x xmlns='jabber:x:data' type='form'>"
+        "<field var='FORM_TYPE' type='hidden'><value>urn:xmpp:captcha</value></field>"
+        "<field var='captcha' type='text-single'>"
+        "<media xmlns='urn:xmpp:media-element:0'>"
+        "<uri>https://example.org/captcha.png</uri>"
+        "<desc>Enter the code shown</desc></media>"
+        "</field></x></query>");
+    auto form = xmpp::registration_form(
+        xmpp::StanzaView(form_input.get()), "alice", "password");
+    REQUIRE(form.has_value());
+    const auto captcha = std::ranges::find(
+        form->fields, "captcha", &xmpp::data_form_field::var);
+    REQUIRE(captcha != form->fields.end());
+    CHECK(captcha->media_uri == "https://example.org/captcha.png");
 }
 
 TEST_CASE("room configuration fetch, full submit and cancel use the owner namespace")

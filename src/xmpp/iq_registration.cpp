@@ -48,16 +48,12 @@ auto registration_form(StanzaView query, std::string_view username, std::string_
     const auto x = query.child("x", "jabber:x:data");
     if (query.child("captcha", "urn:xmpp:captcha").valid())
         return std::unexpected("CAPTCHA registration is unsupported; use the server's web registration");
-    for (auto field : x) {
-        if (field.child("media", "urn:xmpp:media-element").valid())
-            return std::unexpected("Registration requires a media challenge; use the server's web registration");
-    }
+    // Data-form media challenges (FORM_TYPE urn:xmpp:captcha with a
+    // <media> element) open in the form editor, which displays them.
     auto form = parse_data_form(x);
     if (!form) return std::unexpected(form.error());
     if (form->type != "form") return std::unexpected("Expected a registration input form");
     for (auto &field : form->fields) {
-        if (field.var == "FORM_TYPE" && std::ranges::contains(field.values, "urn:xmpp:captcha"))
-            return std::unexpected("CAPTCHA registration is unsupported; use the server's web registration");
         if (!field.editable()) continue;
         if (field.var == "password") field.type = "text-private";
         if ((field.var == "username" || field.var == "password")
