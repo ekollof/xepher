@@ -509,7 +509,7 @@
         <xmpp:version>0.1.0</xmpp:version>
         <xmpp:note
                     xml:lang='en'
-                >Emoji Markup (receive) — resolves &lt;emoji xmlns='urn:xmpp:markup:emoji:0'/&gt; spans in XEP-0394 markup against sibling SFS/SIMS hashes; displays custom emoji images inline via weechat-icat when xmpp.look.icat is enabled; body fallback text retained</xmpp:note>
+                >Emoji Markup (receive) — resolves &lt;emoji xmlns='urn:xmpp:markup:emoji:0'/&gt; spans in XEP-0394 markup against sibling SFS/SIMS hashes; displays custom emoji images inline via weechat-icat when xmpp.look.icat is enabled; body fallback text retained. Outgoing emoji spans are not yet emitted (no outgoing emoji registry)</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
@@ -634,9 +634,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0394.html' />
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.3.0</xmpp:version>
-        <xmpp:note xml:lang='en'>Message Markup (Experimental) - receive-only: parses &lt;markup xmlns='urn:xmpp:markup:0'&gt; and applies WeeChat colour codes for &lt;span&gt; (emphasis→italic, strong→bold, code→cyan, deleted→dark-grey), &lt;bcode&gt; (grey monospace block), &lt;bquote&gt; (green prefix per line), and &lt;list&gt;/&lt;li&gt; (bullet markers); when &lt;markup&gt; is present it takes precedence over XEP-0393 ad-hoc styling; urn:xmpp:markup:0 advertised in caps; send side not implemented</xmpp:note>
+        <xmpp:note xml:lang='en'>Message Markup (Experimental) - receive: parses &lt;markup xmlns='urn:xmpp:markup:0'&gt; and applies WeeChat colour codes for &lt;span&gt; (emphasis→italic, strong→bold, code→cyan, deleted→dark-grey), &lt;bcode&gt; (grey monospace block), &lt;bquote&gt; (green prefix per line), and &lt;list&gt;/&lt;li&gt; (bullet markers); when &lt;markup&gt; is present it takes precedence over XEP-0393 ad-hoc styling; urn:xmpp:markup:0 advertised in caps. Send: XEP-0393 ad-hoc syntax (*strong*, _emphasis_, `code`, ~deleted~, &gt; quote lines, ``` fences) is converted to &lt;markup&gt; spans with markers stripped from the body (plaintext sends only)</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
