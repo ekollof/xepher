@@ -4805,3 +4805,24 @@ TEST_CASE("pubsub create and delete builders")
     CHECK(delete_xml.contains("<delete node=\"old-node\"/>"));
 }
 
+TEST_CASE("pubsub affiliations builders")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    auto list_iq = stanza::iq().type("get").id("a1").to("pubsub.example.org")
+        .pubsub_owner(stanza::xep0060::pubsub_owner().affiliations(
+            stanza::xep0060::affiliations("posts")));
+    const std::string list_xml =
+        stanza_to_xml(env.ctx, list_iq.build(env.ctx).get());
+    CHECK(list_xml.contains("<affiliations node=\"posts\"/>"));
+
+    stanza::xep0060::affiliations affs("posts");
+    affs.affiliation(stanza::xep0060::affiliation_el("bob@example.org", "owner"));
+    auto set_iq = stanza::iq().type("set").id("a2").to("pubsub.example.org")
+        .pubsub_owner(stanza::xep0060::pubsub_owner().affiliations(affs));
+    const std::string set_xml =
+        stanza_to_xml(env.ctx, set_iq.build(env.ctx).get());
+    CHECK(set_xml.contains("<affiliation jid=\"bob@example.org\" affiliation=\"owner\"/>"));
+}
+

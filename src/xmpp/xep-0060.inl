@@ -113,6 +113,26 @@ namespace stanza {
             subscriptions& subscription(subscription_el s) { child(s); return *this; }
         };
 
+        // <affiliation jid='...' affiliation='owner|admin|outcast|member|none'/>
+        struct affiliation_el : virtual public spec {
+            affiliation_el(std::string_view jid, std::string_view affiliation)
+                : spec("affiliation")
+            {
+                attr("jid", jid);
+                attr("affiliation", affiliation);
+            }
+        };
+
+        // <affiliations node='...'> — list (get) or set (with children)
+        struct affiliations : virtual public spec {
+            affiliations() : spec("affiliations") {}
+            explicit affiliations(std::string_view node_sv) : spec("affiliations") {
+                if (!node_sv.empty()) attr("node", node_sv);
+            }
+
+            affiliations& affiliation(affiliation_el a) { child(a); return *this; }
+        };
+
         // <configure node='...'/>  (XEP-0060 owner use); the no-arg form is
         // for <create> configuration, where the node comes from <create>.
         struct configure : virtual public spec {
@@ -162,6 +182,7 @@ namespace stanza {
                 xmlns<jabber_org::protocol::pubsub::owner>();
             }
             pubsub_owner& configure(xep0060::configure c) { child(c); return *this; }
+            pubsub_owner& affiliations(xep0060::affiliations a) { child(a); return *this; }
             pubsub_owner& delete_node(xep0060::delete_el d) { child(d); return *this; }
         };
 

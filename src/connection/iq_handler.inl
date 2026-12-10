@@ -319,6 +319,21 @@ bool weechat::connection::iq_handler(xmpp_stanza_t *stanza, bool top_level)
             }
         }
 
+        {
+            if (auto aff_it = account.pubsub_affiliations_queries.find(id); aff_it != account.pubsub_affiliations_queries.end())
+            {
+                auto& [_, aff] = *aff_it;
+                const ::xmpp::StanzaView error_elem = view.child("error");
+                const std::string error_cond = error_elem.valid()
+                    ? ::xmpp::iq_error_text(error_elem) : "unknown error";
+                struct t_gui_buffer *fb = aff.buffer ? aff.buffer : account.buffer;
+                weechat::UiPort::for_buffer(fb)->printf_error(fmt::format(
+                    "{}: affiliations on {}/{} failed: {}",
+                    WEECHAT_XMPP_PLUGIN_NAME, aff.service, aff.node, error_cond));
+                account.pubsub_affiliations_queries.erase(aff_it);
+            }
+        }
+
         // XEP-0060: pubsub item-fetch error (e.g. forbidden, item-not-found)
         {
             if (auto fetch_it = account.pubsub_fetch_ids.find(id); fetch_it != account.pubsub_fetch_ids.end())

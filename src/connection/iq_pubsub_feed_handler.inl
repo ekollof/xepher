@@ -429,6 +429,49 @@ bool weechat::connection::handle_pubsub_feed_iq_event(xmpp_stanza_t *stanza)
             }
         }
     
+        // XEP-0060: affiliations list/set result
+        {
+            const ::xmpp::StanzaView pubsub_owner_res = view.child("pubsub", "http://jabber.org/protocol/pubsub#owner");
+            if (pubsub_owner_res.valid() && id && type && weechat_strcasecmp(type, "result") == 0)
+            {
+                if (auto aff_it = account.pubsub_affiliations_queries.find(id); aff_it != account.pubsub_affiliations_queries.end())
+                {
+                    auto& [_, aff] = *aff_it;
+                    struct t_gui_buffer *fb = aff.buffer ? aff.buffer : account.buffer;
+                    auto aff_ui = weechat::UiPort::for_buffer(fb);
+                    if (aff.setting)
+                    {
+                        aff_ui->printf_network(fmt::format(
+                            "Affiliation updated on {}/{}", aff.service, aff.node));
+                    }
+                    else
+                    {
+                        const ::xmpp::StanzaView affs = pubsub_owner_res.child("affiliations");
+                        int aff_count = 0;
+                        if (affs.valid())
+                        {
+                            for (const ::xmpp::StanzaView aff_el : ::xmpp::StanzaView(affs))
+                            {
+                                if (aff_el.name() != "affiliation")
+                                    continue;
+                                const std::string aff_jid = aff_el.attr_string("jid");
+                                const std::string aff_state = aff_el.attr_string("affiliation");
+                                if (aff_jid.empty())
+                                    continue;
+                                aff_ui->printf_network(fmt::format("  {}  {}", aff_jid, aff_state));
+                                ++aff_count;
+                            }
+                        }
+                        if (aff_count == 0)
+                            aff_ui->printf_network(fmt::format(
+                                "No affiliations on {}/{}", aff.service, aff.node));
+                    }
+                    account.pubsub_affiliations_queries.erase(aff_it);
+                    handled = true;
+                }
+            }
+        }
+
         // XEP-0060: PubSub subscribe/unsubscribe result
         {
             const ::xmpp::StanzaView pubsub_res = view.child("pubsub", "http://jabber.org/protocol/pubsub");

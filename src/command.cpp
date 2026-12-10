@@ -947,6 +947,7 @@ void command__init()
            "  deny <service-jid> <node>\n"
            "  create <service-jid> <node> [--open]\n"
            "  delete <service-jid> <node>\n"
+           "  affiliations <service-jid> <node> [jid owner|admin|outcast|member|none]\n"
            "  subscriptions <service-jid>"),
          N_("service-jid: JID of the PubSub service (e.g. news.movim.eu)\n"
             "      --all: discover all nodes on the service via disco#items\n"

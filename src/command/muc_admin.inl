@@ -1022,6 +1022,53 @@ int command__feed(const void *pointer, void *data,
         return WEECHAT_RC_OK;
     }
 
+    // ── /feed affiliations <service> <node> [jid affiliation] ──────────────
+    // XEP-0060 §8.9: list node affiliations, or set one when jid+affiliation
+    // are given (affiliation: owner|admin|outcast|member|none).
+    if (subcmd == "affiliations")
+    {
+        if (argc < 4 || (argc != 4 && argc < 6))
+        {
+            ui->printf_error(fmt::format(fmt::runtime(_("{}: usage: /feed affiliations <service-jid> <node> [jid owner|admin|outcast|member|none]")), WEECHAT_XMPP_PLUGIN_NAME));
+            return WEECHAT_RC_OK;
+        }
+
+        const std::string svc = argv[2];
+        const std::string node = argv[3];
+        const bool setting = argc >= 6;
+        std::string target_jid;
+        std::string affiliation;
+        if (setting)
+        {
+            target_jid = argv[4];
+            affiliation = argv[5];
+            static constexpr std::string_view valid_affiliations[] = {
+                "owner", "admin", "outcast", "member", "none"};
+            if (!std::ranges::contains(valid_affiliations, std::string_view(affiliation)))
+            {
+                ui->printf_error(fmt::format(
+                    "{}: affiliation must be owner, admin, outcast, member, or none",
+                    WEECHAT_XMPP_PLUGIN_NAME));
+                return WEECHAT_RC_OK;
+            }
+        }
+
+        const std::string uid = stanza::uuid(ptr_account->context);
+        stanza::xep0060::affiliations affs(node);
+        if (setting)
+            affs.affiliation(stanza::xep0060::affiliation_el(target_jid, affiliation));
+        stanza::iq iq_s;
+        iq_s.id(uid).from(ptr_account->jid()).to(svc).type(setting ? "set" : "get");
+        iq_s.pubsub_owner(stanza::xep0060::pubsub_owner().affiliations(affs));
+        ptr_account->pubsub_affiliations_queries[uid] = {svc, node, buffer, setting};
+        ptr_account->connection.send(iq_s.build(ptr_account->context).get());
+
+        ui->printf_network(fmt::format(
+            "{} affiliations on {}/{}…",
+            setting ? "Setting" : "Fetching", svc.c_str(), node.c_str()));
+        return WEECHAT_RC_OK;
+    }
+
     // ── /feed repeat <service> <node> <item-id> [comment] ───────────────────
     // XEP-0472 §4.5 boost/repeat: publish a new entry with <link rel='via'>
     // pointing to the original item. The receiving client fetches the original.
