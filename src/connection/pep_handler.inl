@@ -16,6 +16,41 @@ void weechat::connection::handle_pubsub_pep_event(xmpp_stanza_t *stanza, std::st
     if (!event.valid())
         return;
 
+    // XEP-0060: subscription-state notifications (<subscription> elements).
+    // Surface pending approvals (actionable via /feed approve|deny) and
+    // ended subscriptions; these carry no <items> payload.
+    {
+        const std::string own_bare =
+            ::jid(nullptr, own_jid_storage).bare;
+        const std::string svc = from ? from : "";
+        for (const ::xmpp::StanzaView sub_el : event)
+        {
+            if (sub_el.name() != "subscription")
+                continue;
+            const std::string sub_jid = sub_el.attr_string("jid");
+            const std::string sub_node = sub_el.attr_string("node");
+            const std::string sub_state = sub_el.attr_string("subscription");
+            if (sub_node.empty() || sub_state.empty())
+                continue;
+            if (!sub_jid.empty()
+                && weechat_strcasecmp(sub_jid.c_str(), own_bare.c_str()) != 0)
+                continue;
+            auto ui = weechat::UiPort::for_buffer(account.buffer);
+            if (sub_state == "pending")
+            {
+                ui->printf_network(fmt::format(
+                    "Subscription pending approval: {}/{} — "
+                    "/feed approve {} {} to approve, /feed deny {} {} to deny",
+                    svc, sub_node, svc, sub_node, svc, sub_node));
+            }
+            else if (sub_state == "unsubscribed" || sub_state == "none")
+            {
+                ui->printf_network(fmt::format(
+                    "Subscription ended: {}/{} ({})", svc, sub_node, sub_state));
+            }
+        }
+    }
+
     const ::xmpp::StanzaView items = event.child("items");
         if (!items.valid())
         return;

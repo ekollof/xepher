@@ -929,6 +929,41 @@ int command__feed(const void *pointer, void *data,
         return WEECHAT_RC_OK;
     }
 
+    // ── /feed approve|deny <service> <node> ────────────────────────────────
+    // XEP-0060 §6.2: resolve a pending subscription by setting its state.
+    if (subcmd == "approve" || subcmd == "deny")
+    {
+        if (argc < 4)
+        {
+            ui->printf_error(fmt::format(fmt::runtime(_("{}: usage: /feed {} <service-jid> <node>")), WEECHAT_XMPP_PLUGIN_NAME, std::string(subcmd).c_str()));
+            return WEECHAT_RC_OK;
+        }
+
+        const std::string svc = argv[2];
+        const std::string node = argv[3];
+        const std::string feed_key = fmt::format("{}/{}", svc, node);
+        const std::string my_jid = ptr_account->jid();
+        const std::string uid = stanza::uuid(ptr_account->context);
+
+        stanza::xep0060::subscriptions subs(node);
+        subs.subscription(stanza::xep0060::subscription_el(
+            node, my_jid, subcmd == "approve" ? "subscribed" : "none"));
+        stanza::xep0060::pubsub ps;
+        ps.subscriptions(subs);
+        stanza::iq iq_s;
+        iq_s.id(uid).from(my_jid).to(svc).type("set");
+        iq_s.pubsub(ps);
+
+        if (subcmd == "approve")
+            ptr_account->pubsub_subscribe_queries[uid] = {feed_key, buffer};
+        ptr_account->connection.send(iq_s.build(ptr_account->context).get());
+
+        ui->printf_network(fmt::format(
+            "{} subscription on {}/{}…",
+            subcmd == "approve" ? "Approving" : "Denying", svc.c_str(), node.c_str()));
+        return WEECHAT_RC_OK;
+    }
+
     // ── /feed repeat <service> <node> <item-id> [comment] ───────────────────
     // XEP-0472 §4.5 boost/repeat: publish a new entry with <link rel='via'>
     // pointing to the original item. The receiving client fetches the original.

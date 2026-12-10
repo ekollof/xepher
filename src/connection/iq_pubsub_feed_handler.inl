@@ -347,7 +347,8 @@ bool weechat::connection::handle_pubsub_feed_iq_event(xmpp_stanza_t *stanza)
 
                     const ::xmpp::StanzaView subscriptions = pubsub_subs.child("subscriptions");
                     int node_count = 0;
-    
+                    std::vector<std::string> pending_nodes;
+
                     if (subscriptions.valid())
                     {
                         for (const ::xmpp::StanzaView sub : ::xmpp::StanzaView(subscriptions))
@@ -355,10 +356,14 @@ bool weechat::connection::handle_pubsub_feed_iq_event(xmpp_stanza_t *stanza)
                             const char *sub_name = sub.name().data();
                             if (!sub_name || weechat_strcasecmp(sub_name, "subscription") != 0)
                                 continue;
-    
+
                             const std::string sub_state = sub.attr_string("subscription");
                             const std::string node_attr = sub.attr_string("node");
-    
+
+                            if (!node_attr.empty()
+                                && weechat_strcasecmp(sub_state.c_str(), "pending") == 0)
+                                pending_nodes.emplace_back(node_attr);
+
                             if (node_attr.empty() || sub_state.empty()
                                 || weechat_strcasecmp(sub_state.c_str(), "subscribed") != 0)
                                 continue;
@@ -403,6 +408,14 @@ bool weechat::connection::handle_pubsub_feed_iq_event(xmpp_stanza_t *stanza)
                         }
                     }
     
+                    for (const auto &pending_node : pending_nodes)
+                        weechat::UiPort::for_buffer(account.buffer)->printf_network(fmt::format(
+                            "Subscription pending approval: {}/{} — "
+                            "/feed approve {} {} to approve, /feed deny {} {} to deny",
+                            feed_service, pending_node,
+                            feed_service, pending_node,
+                            feed_service, pending_node));
+
                     if (node_count == 0)
                         weechat::UiPort::for_buffer(account.buffer)->printf_network(fmt::format(
                             "No subscribed feeds found on {}. "

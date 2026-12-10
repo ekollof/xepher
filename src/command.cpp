@@ -943,6 +943,8 @@ void command__init()
            "  retract #N  (from a feed buffer)\n"
            "  subscribe <service-jid> <node>\n"
            "  unsubscribe <service-jid> <node>\n"
+           "  approve <service-jid> <node>\n"
+           "  deny <service-jid> <node>\n"
            "  subscriptions <service-jid>"),
          N_("service-jid: JID of the PubSub service (e.g. news.movim.eu)\n"
             "      --all: discover all nodes on the service via disco#items\n"

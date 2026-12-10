@@ -92,12 +92,25 @@ namespace stanza {
             retract& item(xep0060::item i) { child(i); return *this; }
         };
 
-        // <subscriptions/> — fetches all subscriptions for the requesting JID
+        // <subscriptions/> — fetches all subscriptions for the requesting JID;
+        // with <subscription> children it sets subscription states (approve/deny).
+        struct subscription_el : virtual public spec {
+            subscription_el(std::string_view node, std::string_view jid, std::string_view state)
+                : spec("subscription")
+            {
+                attr("node", node);
+                attr("jid", jid);
+                attr("subscription", state);
+            }
+        };
+
         struct subscriptions : virtual public spec {
             subscriptions() : spec("subscriptions") {}
             subscriptions(std::string_view node_sv) : spec("subscriptions") {
                 if (!node_sv.empty()) attr("node", node_sv);
             }
+
+            subscriptions& subscription(subscription_el s) { child(s); return *this; }
         };
 
         // <configure node='...'/>  (XEP-0060 owner use)
