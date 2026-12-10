@@ -604,7 +604,10 @@ bool weechat::connection::handle_channel_search_iq_event(xmpp_stanza_t *stanza)
                 next_info.form_requested = false;
                 account.channel_search_queries[submit_id] = next_info;
 
-                // Build search submit based on XEP-0433 fields using fluent builders.
+                // Build the submit from the returned form (XEP-0433 §4.2.2):
+                // preserve its fields and defaults, overriding only the
+                // keyword search terms. Degenerate empty forms fall back to
+                // the synthesized standard fields.
                 xmpp_ctx_t *ctx = account.context;
 
                 struct search_spec : stanza::spec {
@@ -613,32 +616,8 @@ bool weechat::connection::handle_channel_search_iq_event(xmpp_stanza_t *stanza)
                     }
                 };
 
-                auto submit_form = stanza::xep0004::form("submit")
-                    .add_hidden("FORM_TYPE", "urn:xmpp:channel-search:0:search-params");
-                if (!cs_info.keywords.empty())
-                {
-                    stanza::xep0004::field q_field("q");
-                    q_field.type("text-single").value(cs_info.keywords);
-                    submit_form.add_field(q_field);
-                    // Required by XEP-0433 if q is supported.
-                    stanza::xep0004::field sn_field("sinname");
-                    sn_field.type("boolean").value("true");
-                    submit_form.add_field(sn_field);
-                    stanza::xep0004::field sd_field("sindescription");
-                    sd_field.type("boolean").value("true");
-                    submit_form.add_field(sd_field);
-                    stanza::xep0004::field sa_field("sinaddress");
-                    sa_field.type("boolean").value("true");
-                    submit_form.add_field(sa_field);
-                }
-                // Prefer stable sort by address for broad compatibility.
-                stanza::xep0004::field key_field("key");
-                key_field.type("list-single").value("{urn:xmpp:channel-search:0:order}address");
-                submit_form.add_field(key_field);
-                // Restrict to MUC channels when service supports the field.
-                stanza::xep0004::field types_field("types");
-                types_field.type("list-multi").value("xep-0045");
-                submit_form.add_field(types_field);
+                auto submit_form = ::xmpp::build_channel_search_submit_form(
+                    x_form, cs_info.keywords);
 
                 search_spec ss;
                 ss.child(submit_form);

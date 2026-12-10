@@ -4441,3 +4441,49 @@ TEST_CASE("find_mentioned_nicks matches @nick tokens")
     CHECK(xmpp::find_mentioned_nicks("@Alice self", occupants, "Alice").empty());
 }
 
+TEST_CASE("build_channel_search_submit_form preserves returned form")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    xmpp_stanza_t *x = xmpp_stanza_new_from_string(
+        env.ctx,
+        "<x xmlns='jabber:x:data' type='form'>"
+        "<field type='hidden' var='FORM_TYPE'>"
+        "<value>urn:xmpp:channel-search:0:search-params</value></field>"
+        "<field type='text-single' var='q'/>"
+        "<field type='boolean' var='sinaddr'><value>false</value></field>"
+        "<field type='text-single' var='min_users'><value>5</value></field>"
+        "<field type='list-multi' var='types'><value>xep-0369</value></field>"
+        "<field type='list-single' var='key'>"
+        "<value>{urn:xmpp:channel-search:0:order}nusers</value></field>"
+        "</x>");
+    REQUIRE(x != nullptr);
+
+    auto submit = xmpp::build_channel_search_submit_form(
+        xmpp::StanzaView(x), "cats");
+    const std::string xml = stanza_to_xml(env.ctx, submit.build(env.ctx).get());
+    xmpp_stanza_release(x);
+
+    CHECK(xml.contains("urn:xmpp:channel-search:0:search-params"));
+    CHECK(xml.contains("<value>cats</value>"));
+    CHECK(xml.contains("var=\"sinaddr\""));
+    CHECK(xml.contains("<value>true</value>"));
+    CHECK(xml.contains("<value>5</value>"));
+    CHECK(xml.contains("{urn:xmpp:channel-search:0:order}nusers"));
+    CHECK(xml.contains("<value>xep-0045</value>"));
+    CHECK_FALSE(xml.contains("xep-0369"));
+
+    // Empty form falls back to synthesized fields.
+    xmpp_stanza_t *empty_x = xmpp_stanza_new_from_string(
+        env.ctx, "<x xmlns='jabber:x:data' type='form'/>");
+    REQUIRE(empty_x != nullptr);
+    auto fallback = xmpp::build_channel_search_submit_form(
+        xmpp::StanzaView(empty_x), "dogs");
+    const std::string fallback_xml =
+        stanza_to_xml(env.ctx, fallback.build(env.ctx).get());
+    xmpp_stanza_release(empty_x);
+    CHECK(fallback_xml.contains("<value>dogs</value>"));
+    CHECK(fallback_xml.contains("var=\"sinaddress\""));
+}
+
