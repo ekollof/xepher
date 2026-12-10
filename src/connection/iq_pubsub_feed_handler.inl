@@ -179,6 +179,7 @@ bool weechat::connection::handle_pubsub_feed_iq_event(xmpp_stanza_t *stanza)
                             }
                         }
     
+                        std::string first_rendered_id;
                         const ::xmpp::StanzaView items = pubsub_feed.child("items");
                         if (items.valid() && !stale_page)
                         {
@@ -284,7 +285,11 @@ bool weechat::connection::handle_pubsub_feed_iq_event(xmpp_stanza_t *stanza)
 
                                 // Mark rendered so push duplicates and re-fetches are suppressed.
                                 if (item_id_raw)
+                                {
                                     account.feed_item_mark_seen(feed_key, item_id_raw);
+                                    if (first_rendered_id.empty())
+                                        first_rendered_id = item_id_raw;
+                                }
                             }
                         }
     
@@ -295,6 +300,12 @@ bool weechat::connection::handle_pubsub_feed_iq_event(xmpp_stanza_t *stanza)
                             const ::xmpp::StanzaView rsm_set2 = pubsub_feed.child("set", "http://jabber.org/protocol/rsm");
                             if (rsm_set2.valid())
                             {
+                                // Persist the paging cursor the fetcher reads
+                                // (oldest rendered item = next <before> target).
+                                if (!first_rendered_id.empty())
+                                    account.mam_cursor_set(
+                                        fmt::format("pubsub:{}", feed_key),
+                                        first_rendered_id);
                                 const ::xmpp::StanzaView first_el2 = rsm_set2.child("first");
                                 const std::string first_text2 = first_el2.text();
                                 if (!first_text2.empty())
