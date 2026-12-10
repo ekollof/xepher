@@ -21,13 +21,14 @@ void buffer__get_account_and_channel(struct t_gui_buffer *buffer,
                                      weechat::account **account,
                                      weechat::channel **channel)
 {
-    if (!buffer)
-        return;
-
+    // Null outputs first: callers test them even on the !buffer path.
     if (account)
         *account = nullptr;
     if (channel)
         *channel = nullptr;
+
+    if (!buffer)
+        return;
 
     auto &bp = weechat::BufferPort::default_port_ref();
     if (bp.get_pointer(buffer, "plugin") != weechat_plugin)

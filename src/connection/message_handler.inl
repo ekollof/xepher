@@ -167,8 +167,6 @@ bool weechat::connection::message_handler(xmpp_stanza_t *stanza, bool top_level,
                 const std::string cs_nick_s =
                     ::jid(nullptr, chat_state->from).resource;
                 const std::string from_full_s = chat_state->from;
-                from_bare = cs_from_bare_s.c_str();
-                nick = cs_nick_s.c_str();
                 channel = partner_channel_from_message(inbound);
                 if (!channel)
                     return 1;
