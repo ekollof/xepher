@@ -42,36 +42,25 @@ int command__ephemeral(const void *pointer, void *data,
         return WEECHAT_RC_OK;
     }
 
-    // Parse timer value
+    // Parse timer value (0 clears the chat's negotiated timer)
     const auto timer_parsed = parse_int64(argv[1]);
-    if (!timer_parsed || *timer_parsed <= 0)
+    if (!timer_parsed || *timer_parsed < 0)
     {
         ui->printf_error(fmt::format(
-            "{}: /ephemeral: seconds must be a positive integer",
+            "{}: /ephemeral: seconds must be a non-negative integer (0 clears the chat timer)",
             WEECHAT_XMPP_PLUGIN_NAME));
         return WEECHAT_RC_OK;
     }
     const long timer_secs = *timer_parsed;
 
     const char *text = argv_eol[2];
-    const char *msg_type = ptr_channel->type == weechat::channel::chat_type::MUC
-                           ? "groupchat" : "chat";
 
-    auto eph_msg = stanza::message().type(msg_type).to(ptr_channel->name).body(text);
-    static_cast<stanza::xep0466::message&>(eph_msg).ephemeral(timer_secs);
-    static_cast<stanza::xep0333::message&>(eph_msg).no_permanent_store();
-    ptr_account->connection.send(eph_msg.build(ptr_account->context).get());
-
-    // Echo locally for PM buffers (not MUC — server echoes those back)
-    if (ptr_channel->type != weechat::channel::chat_type::MUC)
-    {
-        weechat::UiPort::for_buffer(ptr_channel->buffer)->printf_date_tags(
-            0, "xmpp_message,message,private,notify_none,self_msg,log1",
-            fmt::format("{}\t[⏱ {}s] {}",
-                        weechat::user::search(ptr_account,
-                            ptr_account->jid().data())->as_prefix_raw().data(),
-                        timer_secs, text));
-    }
+    // XEP-0466 §3.3: sending with a timer negotiates it for this chat, and
+    // following sends include it (see channel::send_message). Route through
+    // the normal send path so OMEMO/PGP, mentions, receipts, and the local
+    // PM echo all apply.
+    ptr_channel->negotiated_ephemeral_timer = timer_secs;
+    ptr_channel->send_message(std::string(ptr_channel->name), std::string(text));
 
     return WEECHAT_RC_OK;
 }

@@ -263,6 +263,10 @@ namespace weechat
         // (set only when a conflict retry made us join under a suffix).
         std::string revert_nick;
 
+        // XEP-0466 §3.3: negotiated ephemeral timer (seconds) for this chat,
+        // learned from received <ephemeral/> tags and set by /ephemeral.
+        long negotiated_ephemeral_timer = 0;
+
         // Nick most recently requested via /nick or a conflict-reclaim probe.
         // Error and 303 handling use it to name the attempted nick (the
         // error stanza's from is the old nick per XEP-0045 Example 52) and

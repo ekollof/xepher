@@ -1904,6 +1904,18 @@ int weechat::channel::send_message(std::string_view to, std::string_view body, b
         }
     }
 
+    // XEP-0466 §3.3: include the timer negotiated for this chat.
+    if ((type == weechat::channel::chat_type::PM
+         || type == weechat::channel::chat_type::MUC)
+        && negotiated_ephemeral_timer > 0)
+    {
+        static_cast<stanza::xep0466::message &>(msg).ephemeral(
+            negotiated_ephemeral_timer);
+        // XEP-0333: ask intermediaries not to store plaintext ephemeral sends.
+        if (transport == weechat::channel::transport::PLAIN)
+            static_cast<stanza::xep0333::message &>(msg).no_permanent_store();
+    }
+
     msg.store();
 
     auto msg_sp = msg.build(account.context);

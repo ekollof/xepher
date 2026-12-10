@@ -1293,6 +1293,12 @@ message_handler_after_omemo:
     const long ephemeral_timer =
         ::xmpp::parse_ephemeral_timer(::xmpp::StanzaView(stanza)).value_or(0);
 
+    // XEP-0466 §3.3: a received timer negotiates the chat's delay; following
+    // sends in this chat include it (see channel::send_message).
+    if (ephemeral_timer > 0 && channel
+        && channel->type != weechat::channel::chat_type::FEED)
+        channel->negotiated_ephemeral_timer = ephemeral_timer;
+
     // XEP-0308: Message correction — replace the original line in-place.
     if (has_message_correction)
     {
