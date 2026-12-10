@@ -742,9 +742,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0283.html' />
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.2.0</xmpp:version>
-        <xmpp:note xml:lang='en'>Moved - displays unverified migration notices from incoming subscription requests; PEP verification, automatic roster migration, and publishing an own-account migration are not implemented</xmpp:note>
+        <xmpp:note xml:lang='en'>Moved - incoming subscription requests with &lt;moved&gt;&lt;old-jid&gt; are verified against the old account's PEP moved statement (urn:xmpp:moved:1 item 'current', including the &lt;gone&gt; xmpp-URI special case) whenever the old JID is a roster contact with an approved subscription; the result is reported in the account buffer and migration completes via manual subscription approval (no automatic roster changes, per §4.3). /moved publish &lt;new-jid&gt; publishes the statement on the (old) account; /moved notify &lt;old-jid&gt; on the new account sends subscription requests with &lt;moved&gt; to the old account's subscribed contacts (both accounts configured)</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
