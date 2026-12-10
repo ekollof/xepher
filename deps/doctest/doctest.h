@@ -8176,6 +8176,12 @@ String &String::operator=(const String &other) {
 }
 
 String &String::operator+=(const String &other) {
+    if (this == &other) {
+        // Self-append: copy first so the resize path below cannot read from
+        // the buffer it just freed (CodeQL cpp/use-after-free).
+        const String copy(other);
+        return *this += copy;
+    }
     const size_type my_old_size = size();
     const size_type other_size = other.size();
     const size_type total_size = my_old_size + other_size;
