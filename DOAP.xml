@@ -643,9 +643,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0452.html' />
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.2.2</xmpp:version>
-        <xmpp:note xml:lang='en'>MUC Mention Notifications (Experimental) - receive side: detects incoming notification messages containing &lt;mentions xmlns='urn:xmpp:mmn:0'&gt; (v0.2.x wire format); §4 MUST source-JID validation: outer from= bare-JID verified to match forwarded message from= bare-JID before processing; renders forwarded groupchat body to MUC buffer with notify_highlight so missed mentions are surfaced even when not present in the room; opt-in publish not yet implemented</xmpp:note>
+        <xmpp:note xml:lang='en'>MUC Mention Notifications (Experimental) - the MUC service forwards mention messages to non-present users (room config muc#roomconfig_forwardmentions, settable via the generic /roomconfig form editor; nickname registration via /mucregister opts the user in). Client receive side: detects incoming notification messages containing &lt;mentions xmlns='urn:xmpp:mmn:0'&gt; (v0.2.x wire format); §4 MUST source-JID validation: outer from= bare-JID verified to match forwarded message from= bare-JID before processing; renders forwarded groupchat body to MUC buffer with notify_highlight so missed mentions are surfaced even when not present in the room. Outgoing XEP-0372 mention references provide the trigger the service keys on</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
@@ -870,7 +870,7 @@
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0077.html' />
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>2.4</xmpp:version>
-        <xmpp:note xml:lang='en'>In-Band Registration — §3.1 /account register &lt;name&gt; &lt;jid&gt; &lt;password&gt;: new account registration before authentication over verified STARTTLS; supports username/password flat fields, already-registered detection, OOB-redirect, and interactive x:data forms on WeeChat 4.3+. Forms take precedence over flat fields, preserve hidden values, mask passwords, and retain answers after rejection; accounts are added only after server acknowledgement. CAPTCHA/media challenges are unsupported and direct users to web registration. §3.2 /account unregister &lt;account&gt;: cancels the account on the server while authenticated. §3.3 /account password &lt;account&gt; &lt;new-password&gt;: in-band password change while authenticated (TLS required). §10: advertises jabber:iq:register in disco#info.</xmpp:note>
+        <xmpp:note xml:lang='en'>In-Band Registration — §3.1 /account register &lt;name&gt; &lt;jid&gt; &lt;password&gt;: new account registration before authentication over verified STARTTLS; supports username/password flat fields, already-registered detection, OOB-redirect, and interactive x:data forms on WeeChat 4.3+. Forms take precedence over flat fields, preserve hidden values, mask passwords, and retain answers after rejection; accounts are added only after server acknowledgement. Bare &lt;captcha&gt; element challenges are unsupported and direct users to web registration; data-form media challenges (FORM_TYPE urn:xmpp:captcha with a media element) open in the form editor like any other form. §3.2 /account unregister &lt;account&gt;: cancels the account on the server while authenticated. §3.3 /account password &lt;account&gt; &lt;new-password&gt;: in-band password change while authenticated (TLS required). §10: advertises jabber:iq:register in disco#info.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
