@@ -498,7 +498,7 @@
         <xmpp:version>1.1</xmpp:version>
         <xmpp:note
                     xml:lang='en'
-                >Bits of Binary — receive: XHTML-IM cid refs and inline &lt;data xmlns='urn:xmpp:bob'/&gt;, IQ-fetch, local cache, weechat-icat display (Movim sticker interop); send: small plaintext images (≤8 KiB) via /upload as BoB + XHTML-IM with sha1 cid hosting and IQ-get responses; advertises urn:xmpp:bob in caps/disco; OMEMO outbound BoB not yet implemented</xmpp:note>
+                >Bits of Binary — receive: XHTML-IM cid refs and inline &lt;data xmlns='urn:xmpp:bob'/&gt;, IQ-fetch, local cache, weechat-icat display (Movim sticker interop); send: small plaintext images (≤8 KiB) via /upload as BoB + XHTML-IM with sha1 cid hosting and IQ-get responses; advertises urn:xmpp:bob in caps/disco; OMEMO outbound BoB intentionally not implemented (no wire convention for BoB inside OMEMO body encryption; encrypted sending uses ESFS, XEP-0448)</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
@@ -661,9 +661,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0466.html' />
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.1.0</xmpp:version>
-        <xmpp:note xml:lang='en'>Ephemeral Messages (Experimental) - send: /ephemeral &lt;seconds&gt; &lt;message&gt; sends a message with &lt;ephemeral xmlns='urn:xmpp:ephemeral:0' timer='N'/&gt; and a &lt;no-permanent-store/&gt; hint; receive: &lt;ephemeral&gt; element detected, timer value shown as [⏱ Ns] prefix, weechat_hook_timer scheduled to tombstone the message text after N seconds; urn:xmpp:ephemeral:0 advertised in caps</xmpp:note>
+        <xmpp:note xml:lang='en'>Ephemeral Messages (Experimental) - send: /ephemeral &lt;seconds&gt; &lt;message&gt; negotiates the chat timer and sends via the normal path (OMEMO/PGP included) with &lt;ephemeral xmlns='urn:xmpp:ephemeral:0' timer='N'/&gt; plus a &lt;no-permanent-store/&gt; hint on plaintext; /ephemeral 0 clears the negotiation. Receive (§3.3/§3.4): timer learned per chat — including body-less implicit negotiations — honored with [⏱ Ns] prefix and tombstone timer, and included in following sends. urn:xmpp:ephemeral:0 advertised in caps. The spec's §3.5 &lt;i-want-out/&gt; element is undefined upstream (TODO) and not implemented</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
