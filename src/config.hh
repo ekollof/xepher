@@ -59,6 +59,7 @@ namespace weechat
             config_option emoticons;
             config_option consistent_colors;
             config_option icat;
+            config_option rai_enabled;
             config_option feeds;
         } look;
 

@@ -242,6 +242,12 @@ weechat::config::config()
                 nullptr, 0, 0,
                 "off", nullptr, false,
                 {}, {}, {}},
+            .rai_enabled{file, section_look, "rai_enabled", "boolean",
+                "subscribe to MUC room activity indicators (XEP-0437) on connect; "
+                "when off, a plain presence unsubscribes instead",
+                nullptr, 0, 0,
+                "on", nullptr, false,
+                {}, {}, {}},
             .feeds{file, section_look, "feeds", "boolean",
                 "enable PubSub microblog feed buffers (/feed, XEP-0060 / XEP-0472); "
                 "when off, no feed buffers are created or restored and /feed is disabled "

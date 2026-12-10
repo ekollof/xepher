@@ -95,11 +95,15 @@ void weechat::connection::run_post_connect_setup(bool resumed_session)
     if (!resumed_session)
     {
         // XEP-0437: subscribe to Room Activity Indicators by sending a presence
-        // stanza to our own bare JID with an empty <rai> element.
+        // stanza to our own bare JID with an empty <rai> element. When disabled,
+        // a plain presence (no <rai/>) unsubscribes per §3.2.
         {
             stanza::presence rai_pres;
             rai_pres.to(account.jid());
-            rai_pres.rai_indicator();
+            const bool rai_on = weechat::config::instance
+                && weechat_config_boolean(weechat::config::instance->look.rai_enabled);
+            if (rai_on)
+                rai_pres.rai_indicator();
             this->send(rai_pres.build(account.context).get());
         }
     }
