@@ -616,9 +616,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0413.html' />
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.2.1</xmpp:version>
-        <xmpp:note xml:lang='en'>Order-By for MAM and Pubsub queries (Experimental) - &lt;order xmlns='urn:xmpp:order-by:1' by='creation'/&gt; included in XEP-0442 queries when the service advertises MAM ordering support; ascending order retained for cursor paging. No user-selectable ordering or modification ordering.</xmpp:note>
+        <xmpp:note xml:lang='en'>Order-By for MAM and Pubsub queries (Experimental) - xmpp.look.mam_order (creation|modification, default creation) selects the ordering; the matching &lt;order xmlns='urn:xmpp:order-by:1' by='…'/> is included in XEP-0313 and XEP-0442 queries when the service advertises urn:xmpp:order-by:1 or the urn:xmpp:mam:2-scoped variant in disco#info; RSM item-id cursor paging is order-independent</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
