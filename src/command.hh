@@ -72,6 +72,7 @@ int command__topic(COMMAND_ARGS);
 int command__trap(COMMAND_ARGS);
 int command__unblock(COMMAND_ARGS);
 int command__upload(COMMAND_ARGS);
+int command__sticker(COMMAND_ARGS);
 int command__whois(COMMAND_ARGS);
 int command__xml(COMMAND_ARGS);
 int command__xmpp(COMMAND_ARGS);

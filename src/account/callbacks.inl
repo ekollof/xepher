@@ -459,6 +459,7 @@ int weechat::account::upload_fd_cb(const void *pointer, void *data, int fd)
     meta.file_date    = ctx->file_date;
     meta.width        = ctx->image_width;
     meta.height       = ctx->image_height;
+    meta.is_sticker   = ctx->is_sticker;
 
     // XEP-0448: attach encrypted file sharing info when available.
     if (ctx->encrypted)
@@ -478,6 +479,7 @@ int weechat::account::upload_fd_cb(const void *pointer, void *data, int fd)
     // channels or when the send hits service-unavailable (as seen in logs for
     // some MUC uploads).
     struct t_gui_buffer *status_buf = ptr_account->buffer;
+    const std::string body_text = ctx->is_sticker ? ctx->sticker_alt : visible_link;
     bool sent_rich = false;
     if (auto channel_it = ptr_account->channels.find(ctx->channel_id); channel_it != ptr_account->channels.end())
     {
@@ -486,7 +488,7 @@ int weechat::account::upload_fd_cb(const void *pointer, void *data, int fd)
 
         ch.send_message(
             ch.id,
-            visible_link,  // body: aesgcm (or https) for the visible link
+            body_text,  // body: aesgcm (or https) for the visible link
             std::optional<std::string>(data_url),  // oob/meta sources: always the https bytes location
             std::optional<weechat::channel::file_metadata>(meta),
             ctx->local_path.empty()
@@ -509,8 +511,8 @@ int weechat::account::upload_fd_cb(const void *pointer, void *data, int fd)
         {
             auto rich = weechat::channel::make_file_share_stanza(
                 ptr_account->context, ctx->channel_id, mtype, rich_id,
-                visible_link, data_url, meta);
-            rich.body(visible_link);
+                body_text, data_url, meta);
+            rich.body(body_text);
             ptr_account->connection.send(rich.build(ptr_account->context).get());
         }
     }

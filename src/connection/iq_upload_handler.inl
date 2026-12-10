@@ -106,6 +106,8 @@ bool weechat::connection::handle_upload_slot_iq_event(xmpp_stanza_t *stanza)
                 auto ctx = std::make_shared<weechat::account::upload_completion>();
                 ctx->channel_id    = req.channel_id;
                 ctx->is_muc        = req.is_muc;
+                ctx->is_sticker    = req.is_sticker;
+                ctx->sticker_alt   = req.sticker_alt;
                 ctx->filename      = req.filename;
                 ctx->local_path    = req.filepath;
                 ctx->content_type  = content_type;

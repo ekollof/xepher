@@ -198,9 +198,9 @@ std::optional<std::string> pick_file_interactive()
     return std::nullopt;
 }
 
-int command__upload(const void *pointer, void *data,
+static int upload_command_impl(const void *pointer, void *data,
                     t_gui_buffer *buffer, int argc,
-                    char **argv, char **argv_eol)
+                    char **argv, char **argv_eol, bool sticker_mode)
 {
     (void) pointer;
     (void) data;
@@ -229,6 +229,7 @@ int command__upload(const void *pointer, void *data,
     }
 
     std::string filename;
+    std::string sticker_alt = "🖼️";
     
     if (argc < 2)
     {
@@ -249,8 +250,11 @@ int command__upload(const void *pointer, void *data,
     else
     {
         // argv_eol[1] keeps spaces in the path (/upload ~/my photo.png).
+        // Sticker mode takes a single-token path so the rest can be alt text.
         // Optional surrounding quotes from tab-completion or shell habit.
-        filename = argv_eol[1] ? argv_eol[1] : "";
+        filename = sticker_mode && argv[1] ? argv[1] : (argv_eol[1] ? argv_eol[1] : "");
+        if (sticker_mode && argc >= 3 && argv_eol[2] && argv_eol[2][0])
+            sticker_alt = argv_eol[2];
         if (filename.size() >= 2
             && ((filename.front() == '"' && filename.back() == '"')
                 || (filename.front() == '\'' && filename.back() == '\'')))
@@ -296,12 +300,17 @@ int command__upload(const void *pointer, void *data,
     std::string sanitized_basename = sanitize_upload_filename(basename);
 
     std::string content_type = ::xmpp::content_type_from_upload_filename(sanitized_basename);
+    if (sticker_mode && !content_type.starts_with("image/"))
+    {
+        ui->printf_error(fmt::format("{}: /sticker requires an image file (got {})", WEECHAT_XMPP_PLUGIN_NAME, content_type));
+        return WEECHAT_RC_OK;
+    }
     const bool channel_omemo = ptr_account->omemo && ptr_channel->omemo.enabled;
 
     // XEP-0231: small plaintext images use BoB instead of HTTP upload (Movim interop).
     if (content_type.starts_with("image/")
         && ::xmpp::bob_payload_size_ok(static_cast<std::size_t>(filesize))
-        && !channel_omemo)
+        && !channel_omemo && !sticker_mode)
     {
         std::vector<std::uint8_t> image_bytes(static_cast<std::size_t>(filesize));
         FILE *bob_file = fopen(filename.c_str(), "rb");
@@ -422,7 +431,9 @@ int command__upload(const void *pointer, void *data,
         content_type,
         file_size,
         {},  // hashes will be calculated during upload
-        (ptr_channel->type == weechat::channel::chat_type::MUC)
+        (ptr_channel->type == weechat::channel::chat_type::MUC),
+        sticker_mode,
+        sticker_alt
     };
     
     // Build upload slot request (XEP-0363 v1.2.0+)
@@ -462,5 +473,19 @@ int command__upload(const void *pointer, void *data,
     // freed by upload_id (std::string)
 
     return WEECHAT_RC_OK;
+}
+
+int command__upload(const void *pointer, void *data,
+                    t_gui_buffer *buffer, int argc,
+                    char **argv, char **argv_eol)
+{
+    return upload_command_impl(pointer, data, buffer, argc, argv, argv_eol, false);
+}
+
+int command__sticker(const void *pointer, void *data,
+                     t_gui_buffer *buffer, int argc,
+                     char **argv, char **argv_eol)
+{
+    return upload_command_impl(pointer, data, buffer, argc, argv, argv_eol, true);
 }
 

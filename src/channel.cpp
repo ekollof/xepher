@@ -1407,6 +1407,11 @@ stanza::message weechat::channel::make_file_share_stanza(xmpp_ctx_t *xmpp_ctx,
         }
         fs.sources(os);
 
+        if (meta.is_sticker)
+        {
+            auto sticker_el = stanza::xep0449::sticker();
+            msg.child(sticker_el);
+        }
         msg.file_sharing(std::move(fs));
 
         // Fallback indication (XEP-0428)

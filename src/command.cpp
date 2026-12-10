@@ -593,6 +593,21 @@ void command__init()
         weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /upload");
 
     hook = weechat_hook_command(
+        "sticker",
+        N_("send a local image file as a sticker (XEP-0449)"),
+        N_("<filepath> [alt text]"),
+        N_("filepath: path to an image file (PNG, JPEG, GIF, or WEBP)\n"
+           "alt text: optional body fallback text (default: 🖼️)\n\n"
+           "Uploads the image via HTTP File Upload and sends it as a sticker\n"
+           "message (<sticker/> + file-sharing, ESFS-encrypted in OMEMO channels).\n\n"
+           "Example:\n"
+           "  /sticker ~/stickers/cat.webp\n"
+           "  /sticker ~/stickers/cat.webp 😻"),
+        "%(filename)", &command__sticker, nullptr, nullptr);
+    if (!hook)
+        weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /sticker");
+
+    hook = weechat_hook_command(
         "whois",
         N_("get vCard information about an XMPP user (XEP-0054)"),
         N_("[<jid>]"),

@@ -115,6 +115,8 @@ namespace weechat
             // XEP-0300 hash agility: (algo, base64) pairs.
             std::vector<std::pair<std::string, std::string>> hashes;
             bool is_muc = false;          // for correct message type (groupchat vs chat) in fallback sends
+            bool is_sticker = false;      // XEP-0449: add <sticker/> on send
+            std::string sticker_alt;      // body text for sticker sends
         };
 
     public:
@@ -160,6 +162,8 @@ namespace weechat
             std::string esfs_cipher_hash_b64;  // Base64(SHA-256 of ciphertext)
             std::string esfs_aesgcm_fragment;  // hex(iv_bytes) + hex(key_bytes) for aesgcm:// URL fragment
             size_t original_file_size = 0;     // plaintext file size for <file> metadata
+            bool is_sticker = false;           // XEP-0449
+            std::string sticker_alt;           // body text for sticker sends
         };
         // fd (read end) -> completion context
         std::unordered_map<int, std::shared_ptr<upload_completion>> pending_uploads;
