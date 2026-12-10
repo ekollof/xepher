@@ -1069,6 +1069,35 @@ int command__feed(const void *pointer, void *data,
         return WEECHAT_RC_OK;
     }
 
+    // ── /feed configure <service> <node> ───────────────────────────────────
+    // XEP-0060 §8.3: fetch the owner node-configuration form into the editor.
+    if (subcmd == "configure")
+    {
+        if (argc < 4)
+        {
+            ui->printf_error(fmt::format(fmt::runtime(_("{}: usage: /feed configure <service-jid> <node>")), WEECHAT_XMPP_PLUGIN_NAME));
+            return WEECHAT_RC_OK;
+        }
+
+        const std::string svc = argv[2];
+        const std::string node = argv[3];
+        const std::string uid = stanza::uuid(ptr_account->context);
+        const std::string editor_id =
+            weechat::ui::adhoc_form_id("pubsub-configure", svc, node, "");
+        ptr_account->pubsub_configure_queries[uid] =
+            {svc, node, buffer, editor_id, false};
+
+        stanza::iq iq_s;
+        iq_s.id(uid).from(ptr_account->jid()).to(svc).type("get");
+        iq_s.pubsub_owner(stanza::xep0060::pubsub_owner().configure(
+            stanza::xep0060::configure(node)));
+        ptr_account->connection.send(iq_s.build(ptr_account->context).get());
+
+        ui->printf_network(fmt::format(
+            "Fetching node configuration for {}/{}…", svc.c_str(), node.c_str()));
+        return WEECHAT_RC_OK;
+    }
+
     // ── /feed repeat <service> <node> <item-id> [comment] ───────────────────
     // XEP-0472 §4.5 boost/repeat: publish a new entry with <link rel='via'>
     // pointing to the original item. The receiving client fetches the original.

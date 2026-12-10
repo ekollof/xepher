@@ -24,6 +24,7 @@
 #include "xmpp/xep-0059.inl"
 #include "xmpp/xep-0060.inl"
 #include "weechat/ui_port.hh"
+#include "ui/form_editor.hh"
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"

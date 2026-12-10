@@ -29,6 +29,7 @@
 #include "xmpp/node.hh"
 #include "xmpp/stanza.hh"
 #include "xmpp/atom.hh"
+#include "ui/form_editor.hh"
 #include "config.hh"
 #include "account.hh"
 #include "user.hh"

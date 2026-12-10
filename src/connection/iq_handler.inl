@@ -334,6 +334,23 @@ bool weechat::connection::iq_handler(xmpp_stanza_t *stanza, bool top_level)
             }
         }
 
+        {
+            if (auto cfg_it = account.pubsub_configure_queries.find(id); cfg_it != account.pubsub_configure_queries.end())
+            {
+                auto& [_, cfg] = *cfg_it;
+                const ::xmpp::StanzaView error_elem = view.child("error");
+                const std::string error_cond = error_elem.valid()
+                    ? ::xmpp::iq_error_text(error_elem) : "unknown error";
+                struct t_gui_buffer *fb = cfg.buffer ? cfg.buffer : account.buffer;
+                if (!cfg.editor_id.empty())
+                    weechat::ui::form_editor::failed(cfg.editor_id, error_cond);
+                weechat::UiPort::for_buffer(fb)->printf_error(fmt::format(
+                    "{}: node configuration for {}/{} failed: {}",
+                    WEECHAT_XMPP_PLUGIN_NAME, cfg.service, cfg.node, error_cond));
+                account.pubsub_configure_queries.erase(cfg_it);
+            }
+        }
+
         // XEP-0060: pubsub item-fetch error (e.g. forbidden, item-not-found)
         {
             if (auto fetch_it = account.pubsub_fetch_ids.find(id); fetch_it != account.pubsub_fetch_ids.end())

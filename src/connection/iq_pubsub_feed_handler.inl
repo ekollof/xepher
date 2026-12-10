@@ -429,6 +429,98 @@ bool weechat::connection::handle_pubsub_feed_iq_event(xmpp_stanza_t *stanza)
             }
         }
     
+        // XEP-0060: node-configuration fetch/submit result
+        {
+            const ::xmpp::StanzaView pubsub_owner_cfg = view.child("pubsub", "http://jabber.org/protocol/pubsub#owner");
+            if (pubsub_owner_cfg.valid() && id && type && weechat_strcasecmp(type, "result") == 0)
+            {
+                if (auto cfg_it = account.pubsub_configure_queries.find(id); cfg_it != account.pubsub_configure_queries.end())
+                {
+                    auto& [_, cfg] = *cfg_it;
+                    struct t_gui_buffer *fb = cfg.buffer ? cfg.buffer : account.buffer;
+                    auto cfg_ui = weechat::UiPort::for_buffer(fb);
+                    if (cfg.publishing)
+                    {
+                        const std::string editor_id = cfg.editor_id;
+                        const std::string svc = cfg.service;
+                        const std::string node = cfg.node;
+                        account.pubsub_configure_queries.erase(cfg_it);
+                        weechat::ui::form_editor::close(editor_id);
+                        cfg_ui->printf_network(fmt::format(
+                            "Node configuration saved for {}/{}", svc, node));
+                    }
+                    else
+                    {
+                        const ::xmpp::StanzaView configure_el = pubsub_owner_cfg.child("configure");
+                        auto form = ::xmpp::parse_data_form(
+                            configure_el.valid()
+                                ? configure_el.child("x", "jabber:x:data")
+                                : ::xmpp::StanzaView{});
+                        if (!form || form->type != "form")
+                        {
+                            cfg_ui->printf_error(form ? "Expected a node configuration input form" : form.error());
+                            account.pubsub_configure_queries.erase(cfg_it);
+                        }
+                        else
+                        {
+                            form->instructions.emplace_back(
+                                "Use :submit to save. :cancel sends protocol cancellation. /close sends nothing.");
+                            const std::string editor_id = cfg.editor_id;
+                            const std::string svc = cfg.service;
+                            const std::string node = cfg.node;
+                            const std::string owner_name = account.name;
+                            auto opened = weechat::ui::form_editor::open(owner_name, editor_id,
+                                fmt::format("Node configuration — {}/{}", svc, node),
+                                std::move(*form), {"submit", "cancel"}, "submit",
+                                [owner = owner_name, svc, node, editor = editor_id]
+                                (std::string_view action, const ::xmpp::data_form &answers)
+                                    -> std::expected<void, std::string> {
+                                    const auto found = accounts.find(owner);
+                                    if (found == accounts.end() || !found->second.connected())
+                                        return std::unexpected("Account disconnected; run /feed configure after reconnecting");
+                                    auto &acc = found->second;
+                                    if (action != "submit" && action != "cancel")
+                                        return std::unexpected("Unsupported action");
+                                    const auto set_id = stanza::uuid(acc.context);
+                                    acc.pubsub_configure_queries[set_id] =
+                                        {svc, node, acc.buffer, editor, true};
+                                    stanza::iq request;
+                                    request.type("set").id(set_id).from(acc.jid()).to(svc);
+                                    if (action == "cancel")
+                                    {
+                                        stanza::xep0004::form cancel_form("cancel");
+                                        request.pubsub_owner(
+                                            stanza::xep0060::pubsub_owner().configure(
+                                                stanza::xep0060::configure(node).child_spec(cancel_form)));
+                                    }
+                                    else
+                                    {
+                                        auto sub = ::xmpp::submit_data_form(answers);
+                                        if (!sub) return std::unexpected(sub.error());
+                                        request.pubsub_owner(
+                                            stanza::xep0060::pubsub_owner().configure(
+                                                stanza::xep0060::configure(node).child_spec(*sub)));
+                                    }
+                                    acc.connection.send(request.build(acc.context).get());
+                                    return {};
+                                });
+                            if (!opened)
+                            {
+                                cfg_ui->printf_error(opened.error());
+                                account.pubsub_configure_queries.erase(cfg_it);
+                            }
+                            else
+                            {
+                                // Fetch entry consumed; submit registers a fresh one.
+                                account.pubsub_configure_queries.erase(cfg_it);
+                            }
+                        }
+                    }
+                    handled = true;
+                }
+            }
+        }
+
         // XEP-0060: affiliations list/set result
         {
             const ::xmpp::StanzaView pubsub_owner_res = view.child("pubsub", "http://jabber.org/protocol/pubsub#owner");

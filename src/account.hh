@@ -488,6 +488,16 @@ namespace weechat
         };
         std::unordered_map<std::string, pubsub_affiliations_context> pubsub_affiliations_queries;
 
+        // XEP-0060: pending node-configuration fetch/submit IQs.
+        struct pubsub_configure_context {
+            std::string service;
+            std::string node;
+            struct t_gui_buffer *buffer = nullptr;
+            std::string editor_id;
+            bool publishing = false;
+        };
+        std::unordered_map<std::string, pubsub_configure_context> pubsub_configure_queries;
+
         // XEP-0060: PubSub service components discovered on our server at connect time.
         // Populated by the disco#info handler when a server component reports
         // identity category='pubsub'. Used by /feed discover and /feed (no args).
