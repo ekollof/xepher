@@ -134,7 +134,31 @@ XMPP_TEST_EXPORT std::string expand_tilde_path(std::string_view path)
             return std::string(path);
     }
 
-    return home + std::string(suffix);
+    return fmt::format("{}{}", home, suffix);
+}
+
+XMPP_TEST_EXPORT std::string sanitize_upload_filename(std::string_view name)
+{
+    std::string out;
+    out.reserve(name.size());
+    bool prev_dash = false;
+    std::ranges::for_each(name, [&](char c) {
+        const bool allowed = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+            || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_';
+        const char mapped = allowed ? c : '-';
+        if (mapped == '-' && prev_dash)
+            return;
+        prev_dash = mapped == '-';
+        out.push_back(mapped);
+    });
+
+    // Trim leading/trailing dashes (after collapse at most one per end).
+    std::string_view sv(out);
+    while (!sv.empty() && sv.front() == '-')
+        sv.remove_prefix(1);
+    while (!sv.empty() && sv.back() == '-')
+        sv.remove_suffix(1);
+    return std::string(sv);
 }
 
 XMPP_TEST_EXPORT std::string format_local_timestamp(std::time_t t)
@@ -598,7 +622,7 @@ std::string apply_markdown_to_weechat(std::string_view text)
                     {
                         std::string alt = std::string(ln.substr(alt_start, alt_end - alt_start));
                         out += dim;
-                        out += alt.empty() ? "[Image]" : "[Image: " + alt + "]";
+                        out += alt.empty() ? std::string("[Image]") : fmt::format("[Image: {}]", alt);
                         out += rst;
                         i = url_end + 1;
                         continue;
@@ -722,7 +746,7 @@ std::string apply_markdown_to_weechat(std::string_view text)
             {
                 lang = lang.substr(s);
                 result += dim;
-                result += "[" + lang + "]";
+                result += fmt::format("[{}]", lang);
                 result += (in_code_block ? gray : rst);
             }
             result += '\n';
@@ -859,10 +883,11 @@ XMPP_TEST_EXPORT bool is_previewable_media_path(std::string_view path)
     });
 }
 
-XMPP_TEST_EXPORT std::pair<size_t, size_t> read_image_dimensions(const char *path)
+XMPP_TEST_EXPORT std::pair<size_t, size_t> read_image_dimensions(std::string_view path)
 {
     auto deleter = [](FILE *f) { if (f) fclose(f); };
-    std::unique_ptr<FILE, decltype(deleter)> file(fopen(path, "rb"), deleter);
+    const std::string path_str(path);
+    std::unique_ptr<FILE, decltype(deleter)> file(fopen(path_str.c_str(), "rb"), deleter);
     if (!file)
         return {0, 0};
 

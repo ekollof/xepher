@@ -299,7 +299,7 @@ static size_t esfs_curl_write_cb(char *ptr, size_t size, size_t nmemb, void *use
     std::string safe_jid = std::string(channel_jid);
     std::ranges::for_each(safe_jid, [](char &c){ if (c == '/') c = '_'; });
 
-    return base + "/xmpp/" + safe_jid + "/" + date_buf;
+    return fmt::format("{}/xmpp/{}/{}", base, safe_jid, date_buf);
 }
 
 [[nodiscard]] static std::expected<std::string, std::string>

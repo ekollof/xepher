@@ -352,21 +352,7 @@ int weechat::account::upload_fd_cb(const void *pointer, void *data, int fd)
             next_emb.size = fsz;
 
             // Sanitize filename
-            std::string san_name;
-            std::ranges::for_each(next_emb.filename, [&](char c) {
-                if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-                    (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_')
-                    san_name += c;
-                else
-                    san_name += '-';
-            });
-            {
-                size_t p2 = 0;
-                while ((p2 = san_name.find("--", p2)) != std::string::npos)
-                    san_name.erase(p2, 1);
-            }
-            while (!san_name.empty() && san_name.front() == '-') san_name.erase(0, 1);
-            while (!san_name.empty() && san_name.back() == '-') san_name.pop_back();
+            std::string san_name = sanitize_upload_filename(next_emb.filename);
             if (san_name.empty()) san_name = "file";
 
             // Generate new slot request IQ id

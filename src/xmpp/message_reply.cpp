@@ -76,7 +76,8 @@ std::string strip_leading_reply_chain(std::string_view text)
     while (pos != std::string_view::npos)
     {
         std::string_view after = clean_text.substr(pos + k_reply_arrow.size());
-        after.remove_prefix(after.find_first_not_of(' '));
+        const auto first = after.find_first_not_of(' ');
+        after.remove_prefix(first == std::string_view::npos ? after.size() : first);
         if (const auto further = after.find(k_reply_arrow); further != std::string_view::npos)
         {
             clean_text = after.substr(further);

@@ -61,6 +61,11 @@ parse_int64(std::string_view value);
 // Paths that do not start with '~' are returned unchanged.
 [[nodiscard]] XMPP_TEST_EXPORT std::string expand_tilde_path(std::string_view path);
 
+// Sanitize an upload filename: map anything outside [A-Za-z0-9._-] to '-',
+// collapse dash runs, and strip leading/trailing dashes. Empty result is
+// the caller's problem (upload paths fall back to "file").
+[[nodiscard]] XMPP_TEST_EXPORT std::string sanitize_upload_filename(std::string_view name);
+
 // Format a UTC timestamp for MAM filters and XEP-0319 idle (YYYY-MM-DDTHH:MMZ).
 [[nodiscard]] XMPP_TEST_EXPORT std::string format_utc_timestamp(std::time_t t);
 
@@ -94,7 +99,7 @@ XMPP_TEST_EXPORT bool is_previewable_media_path(std::string_view path);
 
 // Read image pixel dimensions from PNG/JPEG/GIF/WebP file headers.
 // Returns {width, height} or {0, 0} if unsupported or unreadable.
-XMPP_TEST_EXPORT std::pair<size_t, size_t> read_image_dimensions(const char *path);
+XMPP_TEST_EXPORT std::pair<size_t, size_t> read_image_dimensions(std::string_view path);
 
 // Terminal cell grid used for an inline media preview.
 struct icat_grid {

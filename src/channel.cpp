@@ -12,6 +12,7 @@
 #include <optional>
 #include <ranges>
 #include <algorithm>
+#include <cstdint>
 #include <span>
 #include <expected>
 #include <iterator>
@@ -427,7 +428,7 @@ int weechat::channel::set_typing_state(weechat::user *user, const char *state)
 
     // Signal format: "<buf_ptr_hex>;<state>;<nick>"
     std::string signal_data = fmt::format("{:x};{};{}",
-        (unsigned long)(void *)buffer, state, nick);
+        reinterpret_cast<std::uintptr_t>(buffer), state, nick);
     weechat_hook_signal_send("typing_set_nick",
                              WEECHAT_HOOK_SIGNAL_STRING,
                              signal_data.data());

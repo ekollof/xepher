@@ -1675,6 +1675,7 @@ TEST_CASE("message_reactions and reply helpers")
 
     CHECK(xmpp::strip_leading_reply_chain(
               "\xE2\x86\xAA alice: hi there") == "alice: hi there");
+    CHECK(xmpp::strip_leading_reply_chain("\xE2\x86\xAA   ") == "");
     CHECK(xmpp::build_reply_excerpt("short") == "short");
 
     auto fb_quote = xmpp::parse_fallback_quote_text("> Alice:\n> We should bake a cake\n");
@@ -4336,5 +4337,17 @@ TEST_CASE("sm_stanza_for_replay")
 
     const auto again = sm_stanza_for_replay(env.ctx, sent_at, replay);
     CHECK(again.get() == replay.get());
+}
+
+TEST_CASE("sanitize_upload_filename maps, collapses, and trims dashes")
+{
+    CHECK(sanitize_upload_filename("") == "");
+    CHECK(sanitize_upload_filename("photo.jpg") == "photo.jpg");
+    CHECK(sanitize_upload_filename("my file (1).png") == "my-file-1-.png");
+    CHECK(sanitize_upload_filename("--weird---name--") == "weird-name");
+    CHECK(sanitize_upload_filename("a/b\\c:d*e?f") == "a-b-c-d-e-f");
+    CHECK(sanitize_upload_filename("---") == "");
+    CHECK(sanitize_upload_filename("...") == "...");
+    CHECK(sanitize_upload_filename("under_score-1.2") == "under_score-1.2");
 }
 

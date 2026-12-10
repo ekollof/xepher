@@ -114,7 +114,7 @@ std::string weechat::user::as_prefix_raw()
     {
         std::string prefix;
         if (!this->profile.avatar_rendered.empty())
-            prefix = this->profile.avatar_rendered + " ";
+            prefix = fmt::format("{} ", this->profile.avatar_rendered);
         std::string color = this->get_colour();
         std::string reset = weechat::RuntimePort::default_runtime().xmpp_color("reset");
         cached_prefix_raw = fmt::format("{}{}{}{}", color, prefix, this->profile.display_name, reset);

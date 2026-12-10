@@ -169,7 +169,10 @@ XMPP_TEST_EXPORT atom_entry parse_atom_entry(
         if (e.author.empty())
         {
             std::string s = child.text();
-            if (s.find_first_not_of(" \t\r\n") != std::string::npos)
+            const bool has_content = std::ranges::any_of(s, [](char c) {
+                return c != ' ' && c != '\t' && c != '\r' && c != '\n';
+            });
+            if (has_content)
                 e.author = std::move(s);
         }
 

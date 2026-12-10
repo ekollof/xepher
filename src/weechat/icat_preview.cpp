@@ -209,7 +209,7 @@ void run_icat_command(account &acct,
     size_t w = width;
     size_t h = height;
     if (w == 0 || h == 0)
-        std::tie(w, h) = read_image_dimensions(local_path.data());
+        std::tie(w, h) = read_image_dimensions(local_path);
 
     const std::string dim_args = icat_dimension_args(w, h);
     XDEBUG("icat: {} ({}x{} px) ->{}", local_path, w, h, dim_args);

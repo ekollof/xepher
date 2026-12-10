@@ -74,7 +74,6 @@ const char *weechat::xmpp::PGP_ADVICE = "[PGP encrypted message (XEP-0027)]";
 weechat::xmpp::pgp::pgp()
 {
     gpgme_error_t err;
-  //gpgme_data_t keydata;
 
     gpgme_check_version(nullptr);
 
@@ -85,32 +84,6 @@ weechat::xmpp::pgp::pgp()
         throw std::runtime_error("gpgme_new failed");
     }
     gpgme_set_armor(this->gpgme, true);
-
-  //err = gpgme_data_new_from_file(&keydata, pub, true);
-  //if (err) {
-  //    return;
-  //}
-
-  //err = gpgme_op_import(this->gpgme, keydata);
-  //if (err) {
-  //    return;
-  //}
-
-  //gpgme_import_result_t impRes = gpgme_op_import_result(this->gpgme);
-  //weechat_printf(nullptr, "(gpg) imported %d keys", impRes->imported);
-
-  //err = gpgme_data_new_from_file(&keydata, sec, true);
-  //if (err) {
-  //    return;
-  //}
-
-  //err = gpgme_op_import(this->gpgme, keydata);
-  //if (err) {
-  //    return;
-  //}
-
-  //impRes = gpgme_op_import_result(this->gpgme);
-  //weechat_printf(nullptr, "(gpg) imported %d secret keys", impRes->imported);
 }
 
 weechat::xmpp::pgp::~pgp()

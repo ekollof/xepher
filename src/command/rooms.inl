@@ -293,28 +293,7 @@ int command__upload(const void *pointer, void *data,
         : filename;
 
     // Sanitize filename: allow alphanumeric, dots, dashes, and underscores.
-    std::string sanitized_basename;
-    std::ranges::for_each(basename, [&](char c) {
-        if ((c >= 'a' && c <= 'z')
-            || (c >= 'A' && c <= 'Z')
-            || (c >= '0' && c <= '9')
-            || c == '.' || c == '-' || c == '_')
-        {
-            sanitized_basename += c;
-        }
-        else
-        {
-            sanitized_basename += '-';
-        }
-    });
-
-    size_t pos = 0;
-    while ((pos = sanitized_basename.find("--", pos)) != std::string::npos)
-        sanitized_basename.erase(pos, 1);
-    while (!sanitized_basename.empty() && sanitized_basename[0] == '-')
-        sanitized_basename.erase(0, 1);
-    while (!sanitized_basename.empty() && sanitized_basename.back() == '-')
-        sanitized_basename.pop_back();
+    std::string sanitized_basename = sanitize_upload_filename(basename);
 
     std::string content_type = ::xmpp::content_type_from_upload_filename(sanitized_basename);
     const bool channel_omemo = ptr_account->omemo && ptr_channel->omemo.enabled;
