@@ -598,9 +598,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0059.html' />
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.0</xmpp:version>
-        <xmpp:note xml:lang='en'>Result Set Management - used internally for MAM paging</xmpp:note>
+        <xmpp:note xml:lang='en'>Result Set Management - request paging (&lt;max&gt;/&lt;before&gt;/&lt;after&gt;/&lt;index&gt;) and response parsing for MAM queries and PubSub item fetches, with LMDB-persisted cursors resuming successive /feed and MAM invocations</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
@@ -715,9 +715,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0071.html' />
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.5.4</xmpp:version>
-        <xmpp:note xml:lang='en'>XHTML-IM - receives and renders rich text: bold, italic, underline, code, blockquotes, links, CSS color spans</xmpp:note>
+        <xmpp:note xml:lang='en'>XHTML-IM - receives and renders rich text: bold, italic, underline, code, blockquotes, links, CSS color spans, headings, ordered/unordered lists, ins/sub/sup, and images; canvas renders its fallback content</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
@@ -760,9 +760,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0300.html' />
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.0.0</xmpp:version>
-        <xmpp:note xml:lang='en'>Cryptographic Hash Functions - SHA-256 used in SIMS (XEP-0385) file metadata</xmpp:note>
+        <xmpp:note xml:lang='en'>Cryptographic Hash Functions - SHA-256 and SHA-512 emitted in SIMS/SFS file metadata on upload (SHA-1 retained for BoB cids); plaintext hashes verified after ESFS download/decrypt, mismatches rejected before writing the file</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
@@ -859,9 +859,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0437.html' />
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.2.0</xmpp:version>
-        <xmpp:note xml:lang='en'>Room Activity Indicators — client subscribes by sending presence with &lt;rai xmlns='urn:xmpp:rai:0'/&gt; to own bare JID on connect; displays incoming &lt;activity&gt; notifications in the account buffer; advertises urn:xmpp:rai:0 in disco#info</xmpp:note>
+        <xmpp:note xml:lang='en'>Room Activity Indicators — client subscribes by sending presence with &lt;rai xmlns='urn:xmpp:rai:0'/&gt; to own bare JID on connect (xmpp.look.rai_enabled; when off, a plain presence unsubscribes per §3.2); displays incoming &lt;activity&gt; notifications in the account buffer; advertises urn:xmpp:rai:0 in disco#info</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
