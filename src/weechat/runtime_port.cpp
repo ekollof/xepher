@@ -13,8 +13,19 @@
 
 namespace weechat {
 
+namespace {
+
+[[nodiscard]] bool plugin_ready()
+{
+    return weechat::plugin::instance && weechat::plugin::instance->ptr();
+}
+
+}  // namespace
+
 std::string WeechatRuntimePort::version_string()
 {
+    if (!plugin_ready())
+        return {};
     std::unique_ptr<char, decltype(&free)> version(
         weechat_info_get("version", nullptr), free);
     return version ? std::string(version.get()) : std::string {};
@@ -22,11 +33,15 @@ std::string WeechatRuntimePort::version_string()
 
 const char *WeechatRuntimePort::color(std::string_view name)
 {
+    if (!plugin_ready())
+        return "";
     return weechat_color(std::string(name).c_str());
 }
 
 const char *WeechatRuntimePort::prefix(std::string_view name)
 {
+    if (!plugin_ready())
+        return "";
     return weechat_prefix(std::string(name).c_str());
 }
 

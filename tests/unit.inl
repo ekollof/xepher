@@ -4351,3 +4351,46 @@ TEST_CASE("sanitize_upload_filename maps, collapses, and trims dashes")
     CHECK(sanitize_upload_filename("under_score-1.2") == "under_score-1.2");
 }
 
+TEST_CASE("xhtml_to_weechat renders lists, headings, ins/sub/sup")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    auto render = [&](const char *xml) {
+        xmpp_stanza_t *body = xmpp_stanza_new_from_string(env.ctx, xml);
+        REQUIRE(body != nullptr);
+        std::string out = xhtml_to_weechat(xmpp::StanzaView(body));
+        xmpp_stanza_release(body);
+        return out;
+    };
+
+    const std::string ol = render(
+        "<body xmlns='http://www.w3.org/1999/xhtml'>"
+        "<ol><li>first</li><li>second</li></ol></body>");
+    CHECK(ol.contains("1. first"));
+    CHECK(ol.contains("2. second"));
+
+    const std::string ul = render(
+        "<body xmlns='http://www.w3.org/1999/xhtml'>"
+        "<ul><li>item</li></ul></body>");
+    CHECK(ul.contains("• item"));
+
+    const std::string heads = render(
+        "<body xmlns='http://www.w3.org/1999/xhtml'>"
+        "<h2>Heading</h2><p>after</p></body>");
+    CHECK(heads.contains("Heading"));
+    CHECK(heads.contains("after"));
+
+    const std::string misc = render(
+        "<body xmlns='http://www.w3.org/1999/xhtml'>"
+        "<p>H<ins>2</ins>O x<sup>2</sup> y<sub>n</sub></p></body>");
+    CHECK(misc.contains("H2O"));
+    CHECK(misc.contains("x^2"));
+    CHECK(misc.contains("y_n"));
+
+    const std::string strike = render(
+        "<body xmlns='http://www.w3.org/1999/xhtml'>"
+        "<span style='text-decoration: line-through'>gone</span></body>");
+    CHECK(strike.contains("gone"));
+}
+

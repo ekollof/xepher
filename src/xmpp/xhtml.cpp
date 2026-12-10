@@ -154,6 +154,11 @@ std::pair<std::string, std::string> css_style_to_weechat(const char *style)
             open  += weechat::RuntimePort::default_runtime().color("underline");
             close  = std::string(weechat::RuntimePort::default_runtime().color("-underline")) + close;
         }
+        else if (prop == "text-decoration" && val == "line-through")
+        {
+            open  += weechat::RuntimePort::default_runtime().color("darkgray");
+            close  = std::string(weechat::RuntimePort::default_runtime().color("resetcolor")) + close;
+        }
         // background-color: intentionally ignored
     }
     return {open, close};
@@ -170,6 +175,11 @@ XMPP_TEST_EXPORT std::string xhtml_to_weechat(
     std::string result;
     if (!stanza.valid())
         return result;
+
+    // List context for <li> numbering when this node is an <ol>/<ul>.
+    const std::string_view parent_name = stanza.name();
+    const bool in_ol = parent_name == "ol";
+    int ol_index = 0;
 
     for (const xmpp::StanzaView child : stanza)
     {
@@ -248,6 +258,21 @@ XMPP_TEST_EXPORT std::string xhtml_to_weechat(
             result += weechat::RuntimePort::default_runtime().color("gray");
             result += xhtml_to_weechat(child, in_blockquote);
             result += weechat::RuntimePort::default_runtime().color("resetcolor");
+            if (!result.empty() && result.back() != '\n') result += '\n';
+            continue;
+        }
+
+        if (name_sv == "li")
+        {
+            if (!result.empty() && result.back() != '\n') result += '\n';
+            if (in_ol)
+            {
+                result += std::to_string(++ol_index);
+                result += ". ";
+            }
+            else
+                result += "• ";
+            result += xhtml_to_weechat(child, in_blockquote);
             if (!result.empty() && result.back() != '\n') result += '\n';
             continue;
         }
@@ -351,6 +376,14 @@ XMPP_TEST_EXPORT std::string xhtml_to_weechat(
             continue;
         }
 
+        if (name_sv == "ins")
+        {
+            result += weechat::RuntimePort::default_runtime().color("underline");
+            result += xhtml_to_weechat(child, in_blockquote);
+            result += weechat::RuntimePort::default_runtime().color("-underline");
+            continue;
+        }
+
         if (name_sv == "img")
         {
             const std::string alt = child.attr_string("alt");
@@ -359,6 +392,26 @@ XMPP_TEST_EXPORT std::string xhtml_to_weechat(
             result += alt.empty() ? "image" : alt;
             result += ']';
             result += weechat::RuntimePort::default_runtime().color("resetcolor");
+            continue;
+        }
+
+        if (name_sv == "sub" || name_sv == "sup")
+        {
+            result += weechat::RuntimePort::default_runtime().color("darkgray");
+            result += (name_sv == "sub" ? "_" : "^");
+            result += xhtml_to_weechat(child, in_blockquote);
+            result += weechat::RuntimePort::default_runtime().color("resetcolor");
+            continue;
+        }
+
+        if (name_sv == "h1" || name_sv == "h2" || name_sv == "h3"
+            || name_sv == "h4" || name_sv == "h5" || name_sv == "h6")
+        {
+            if (!result.empty() && result.back() != '\n') result += '\n';
+            result += weechat::RuntimePort::default_runtime().color("bold");
+            result += xhtml_to_weechat(child, in_blockquote);
+            result += weechat::RuntimePort::default_runtime().color("-bold");
+            if (!result.empty() && result.back() != '\n') result += '\n';
             continue;
         }
 
