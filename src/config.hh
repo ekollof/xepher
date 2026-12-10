@@ -54,6 +54,7 @@ namespace weechat
             config_option displayed_delay;
             config_option share_os_info;
             config_option mam_fetch_days;
+            config_option mam_order;
             config_option mam_max_concurrent;
             config_option highlight_words;
             config_option emoticons;

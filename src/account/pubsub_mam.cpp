@@ -7,6 +7,27 @@
 #include <ranges>
 #include <fmt/core.h>
 
+std::string weechat::account::mam_order_by(std::string_view service) const
+{
+    const auto caps = gather_server_capabilities();
+    const bool advertises = std::ranges::any_of(caps.components,
+        [&](const auto &component) {
+            return component.jid == service
+                && std::ranges::any_of(component.features,
+                    [](std::string_view feature) {
+                        return feature == "urn:xmpp:order-by:1"
+                            || feature == "urn:xmpp:order-by:1@urn:xmpp:mam:2";
+                    });
+        });
+    if (!advertises)
+        return {};
+    const char *cfg = weechat::config::instance
+        ? weechat_config_string(weechat::config::instance->look.mam_order)
+        : nullptr;
+    return (cfg && std::string_view(cfg) == "modification")
+        ? "modification" : "creation";
+}
+
 void weechat::account::start_pubsub_mam(std::string_view service, std::string_view node,
                                       int max_items)
 {
@@ -18,14 +39,7 @@ void weechat::account::start_pubsub_mam(std::string_view service, std::string_vi
     query.initial_tail = query.cursor.empty();
     if (!query.cursor.empty())
         query.visited_cursors.insert(query.cursor);
-    const auto caps = gather_server_capabilities();
-    query.order_creation = std::ranges::any_of(caps.components, [&](const auto &component) {
-        return component.jid == service && std::ranges::any_of(component.features,
-            [](std::string_view feature) {
-                return feature == "urn:xmpp:order-by:1"
-                    || feature == "urn:xmpp:order-by:1@urn:xmpp:mam:2";
-            });
-    });
+    query.order_by = mam_order_by(service);
     send_pubsub_mam_page(std::move(query));
 }
 

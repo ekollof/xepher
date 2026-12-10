@@ -375,6 +375,11 @@ namespace weechat
         // XEP-0442: pending MAM queries against a pubsub node.
         std::unordered_map<std::string, ::xmpp::PubsubMamQuery> pubsub_mam_queries;
         void start_pubsub_mam(std::string_view service, std::string_view node, int max_items);
+
+        // XEP-0413: effective order-by value ("creation"/"modification") for
+        // queries to service, or empty when the service does not advertise
+        // order-by support for MAM.
+        [[nodiscard]] std::string mam_order_by(std::string_view service) const;
         void send_pubsub_mam_page(::xmpp::PubsubMamQuery query);
 
         // XEP-0442: disco#info queries sent to discover MAM support on pubsub services.

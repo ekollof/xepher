@@ -2597,6 +2597,19 @@ void weechat::channel::fetch_mam(const char *id, time_t *start, time_t *end, con
         rsm.after(after);
     q.rsm(rsm);
 
+    // XEP-0413: include order-by when the service advertises support.
+    {
+        const std::string mam_service = !mam_to.empty()
+            ? mam_to
+            : std::string(::jid(nullptr, account.jid()).domain);
+        if (const std::string order_by = account.mam_order_by(mam_service);
+            !order_by.empty())
+        {
+            stanza::xep0413::order order(order_by);
+            q.child(order);
+        }
+    }
+
     stanza::iq iq_s;
     iq_s.id(mam_id).type("set");
     if (!mam_to.empty()) iq_s.to(mam_to);

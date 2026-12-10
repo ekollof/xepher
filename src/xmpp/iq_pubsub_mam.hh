@@ -20,7 +20,7 @@ struct PubsubMamQuery {
     bool initial_tail = true;
     bool stable = true;
     bool stale_retried = false;
-    bool order_creation = false;
+    std::string order_by;  // XEP-0413: "", "creation", or "modification"
     std::unordered_set<std::string> visited_cursors;
 };
 

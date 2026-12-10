@@ -2352,7 +2352,7 @@ TEST_CASE("PubSub MAM query correlation and paging stanzas")
 
     query.initial_tail = false;
     query.cursor = "archive-123";
-    query.order_creation = true;
+    query.order_by = "creation";
     auto next_iq = xmpp::make_pubsub_mam_iq("page2", "alice@example.org", query);
     const auto next_built = next_iq.build(env.ctx);
     const auto next_mam = xmpp::StanzaView(next_built.get()).child("query", "urn:xmpp:mam:2");
@@ -2361,6 +2361,12 @@ TEST_CASE("PubSub MAM query correlation and paging stanzas")
     CHECK(next_rsm.child("after").text() == "archive-123");
     CHECK_FALSE(next_rsm.child("before").valid());
     CHECK(next_mam.child("order", "urn:xmpp:order-by:1").attr_string("by") == "creation");
+
+    query.order_by = "modification";
+    auto mod_iq = xmpp::make_pubsub_mam_iq("page3", "alice@example.org", query);
+    const auto mod_built = mod_iq.build(env.ctx);
+    auto mod_mam = xmpp::StanzaView(mod_built.get()).child("query", "urn:xmpp:mam:2");
+    CHECK(mod_mam.child("order", "urn:xmpp:order-by:1").attr_string("by") == "modification");
 }
 
 TEST_CASE("PubSub MAM checkpoints require a complete stable catch-up")

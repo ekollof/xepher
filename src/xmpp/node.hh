@@ -235,6 +235,7 @@ namespace stanza {
 #include "xep-0511.inl"
 #include "xep-0461.inl"
 #include "xep-0466.inl"
+#include "xep-0413.inl"
 #include "rfc-6121.inl"
 
 namespace stanza {

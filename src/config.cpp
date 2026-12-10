@@ -207,6 +207,12 @@ weechat::config::config()
                 nullptr, 1, 365,
                 "3", nullptr, false,
                 {}, {}, {}},
+            .mam_order{file, section_look, "mam_order", "string",
+                "archive query ordering when the service advertises XEP-0413 "
+                "order-by support: creation (default) or modification",
+                nullptr, 0, 0,
+                "creation", nullptr, false,
+                {}, {}, {}},
             .mam_max_concurrent{file, section_look, "mam_max_concurrent", "integer",
                 "maximum number of concurrent MAM history fetches allowed during initial sync or bulk joins (1-20, default 4). "
                 "Higher values increase server load and risk of rate limiting or timeouts.",

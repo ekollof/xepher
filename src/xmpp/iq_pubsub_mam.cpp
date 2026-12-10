@@ -43,14 +43,9 @@ auto make_pubsub_mam_iq(std::string_view id, std::string_view from,
     else if (!query.cursor.empty())
         rsm.after(query.cursor);
     mam.rsm(rsm);
-    if (query.order_creation)
+    if (!query.order_by.empty())
     {
-        struct order_spec : stanza::spec {
-            order_spec() : spec("order") {
-                xmlns<urn::xmpp::order_by::_1>();
-                attr("by", "creation");
-            }
-        } order;
+        stanza::xep0413::order order(query.order_by);
         mam.child(order);
     }
     auto iq = stanza::iq().from(from).to(query.service).type("set").id(id);
