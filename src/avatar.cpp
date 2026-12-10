@@ -223,7 +223,14 @@ bool weechat::avatar::apply_pep_data_b64(account& acc,
     if (b64_data.empty() || !jid || !*jid)
         return false;
 
-    BIO *bio = BIO_new_mem_buf(b64_data.data(), static_cast<int>(b64_data.size()));
+    // Servers commonly wrap base64 payloads; the NO_NL mode requires a
+    // single line, so strip whitespace first.
+    std::string clean_b64;
+    clean_b64.reserve(b64_data.size());
+    std::ranges::copy_if(b64_data, std::back_inserter(clean_b64),
+                         [](unsigned char c) { return std::isspace(c) == 0; });
+
+    BIO *bio = BIO_new_mem_buf(clean_b64.data(), static_cast<int>(clean_b64.size()));
     BIO *b64 = BIO_new(BIO_f_base64());
     if (!bio || !b64)
     {
@@ -235,7 +242,7 @@ bool weechat::avatar::apply_pep_data_b64(account& acc,
     bio = BIO_push(b64, bio);
     BIO_set_flags(bio, BIO_FLAGS_BASE64_NO_NL);
 
-    std::vector<uint8_t> image_data(b64_data.size());
+    std::vector<uint8_t> image_data(clean_b64.size());
     const int actual_len = BIO_read(bio, image_data.data(), static_cast<int>(image_data.size()));
     BIO_free_all(bio);
     if (actual_len <= 0)
