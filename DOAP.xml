@@ -580,9 +580,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0004.html' />
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>2.13.2</xmpp:version>
-        <xmpp:note xml:lang='en'>Data Forms - reusable interactive editor integrated with Ad-Hoc Commands, MUC room configuration/registration, and account registration (WeeChat 4.3+): core field types, defaults, required-field checks, numbered list choices in server order, multiple values, explicit clearing/omission, hidden-field preservation, and masked private fields without input history. Result forms and reported/item tables are rendered read-only. Manual ad-hoc field=value submission remains available. Extended form validation and media challenges are not implemented.</xmpp:note>
+        <xmpp:note xml:lang='en'>Data Forms - reusable interactive editor integrated with Ad-Hoc Commands, MUC room configuration/registration, and account registration (WeeChat 4.3+): core field types, defaults, required-field checks, numbered list choices in server order, multiple values, explicit clearing/omission, hidden-field preservation, and masked private fields without input history. Result forms and reported/item tables are rendered read-only. Manual ad-hoc field=value submission remains available. Media challenges (urn:xmpp:media-element:0) are captured at parse time and shown in the editor with their description and an icat preview when xmpp.look.icat is enabled; validation covers required values, boolean normalization, list membership in server order, and JID format.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
