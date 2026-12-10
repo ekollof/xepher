@@ -4724,3 +4724,56 @@ TEST_CASE("generate_xep394_markup derives spans from 0393 syntax")
     CHECK(xml.contains("<deleted/>"));
 }
 
+TEST_CASE("custom emoji substitution and record collection")
+{
+    xmpp::CustomEmojiRecord rec;
+    rec.name = "pondering";
+    rec.hash_algo = "sha-256";
+    rec.hash_b64 = "abc123";
+    rec.url = "https://example.org/pondering.png";
+    rec.mime = "image/png";
+    rec.size_raw = "6129";
+    rec.width = 64;
+    rec.height = 64;
+    rec.body_text = "🤔";
+    const std::unordered_map<std::string, xmpp::CustomEmojiRecord> registry{
+        {"pondering", rec}};
+
+    const auto sub = xmpp::substitute_custom_emojis(
+        "hi :pondering: and :unknown: or http://x/y", registry);
+    CHECK(sub.body == "hi 🤔 and :unknown: or http://x/y");
+    REQUIRE(sub.uses.size() == 1);
+    CHECK(sub.uses[0].name == "pondering");
+    CHECK(sub.uses[0].start_cp == 3);
+    CHECK(sub.uses[0].end_cp == 4);
+
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+    xmpp_stanza_t *msg = xmpp_stanza_new_from_string(
+        env.ctx,
+        "<message><body>hi 🤔 there</body>"
+        "<markup xmlns='urn:xmpp:markup:0'>"
+        "<span start='3' end='4'><emoji xmlns='urn:xmpp:markup:emoji:0' name='pondering'>"
+        "<hash xmlns='urn:xmpp:hashes:2' algo='sha-256'>abc123</hash>"
+        "</emoji></span></markup>"
+        "<file-sharing xmlns='urn:xmpp:sfs:0'>"
+        "<file xmlns='urn:xmpp:file:metadata:0'>"
+        "<media-type>image/png</media-type><name>pondering</name><size>6129</size>"
+        "<width>64</width><height>64</height>"
+        "<hash xmlns='urn:xmpp:hashes:2' algo='sha-256'>abc123</hash>"
+        "</file><sources>"
+        "<url-data xmlns='http://jabber.org/protocol/url-data' "
+        "target='https://example.org/pondering.png'/>"
+        "</sources></file-sharing></message>");
+    REQUIRE(msg != nullptr);
+    const auto records = xmpp::collect_custom_emoji_records(
+        xmpp::StanzaView(msg), "hi 🤔 there");
+    xmpp_stanza_release(msg);
+    REQUIRE(records.size() == 1);
+    CHECK(records[0].name == "pondering");
+    CHECK(records[0].hash_b64 == "abc123");
+    CHECK(records[0].url == "https://example.org/pondering.png");
+    CHECK(records[0].body_text == "🤔");
+    CHECK(records[0].width == 64);
+}
+

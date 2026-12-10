@@ -31,6 +31,7 @@
 #include "pgp.hh"
 #include "omemo.hh"
 #include "xmpp/iq_vcard.hh"
+#include "xmpp/message_sticker_emoji.hh"
 #include "config.hh"
 #include "channel.hh"
 #include "xmpp/message_bob.hh"
@@ -370,6 +371,10 @@ namespace weechat
             struct t_gui_buffer *buffer = nullptr;
         };
         std::unordered_map<std::string, moved_query_info> moved_queries;  // iq_id -> info
+
+        // XEP-0514: custom emoji learned from received messages, by shortcode
+        // name (session-local; re-emitted on send as markup + file-sharing).
+        std::unordered_map<std::string, ::xmpp::CustomEmojiRecord> custom_emojis;
 
         // XEP-0060: pending pubsub item-fetch IQs triggered by <retract> events or /feed.
         // Maps IQ id → fetch context.

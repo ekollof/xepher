@@ -1863,6 +1863,10 @@ message_handler_after_omemo:
     const auto custom_emoji_previews = icat_enabled
         ? ::xmpp::collect_custom_emoji_previews(media_view)
         : std::vector<::xmpp::CustomEmojiPreview>{};
+    // XEP-0514: learn outgoing emoji records from received markup spans.
+    for (auto &record : ::xmpp::collect_custom_emoji_records(
+             media_view, text ? std::string_view(text) : std::string_view{}))
+        account.custom_emojis[record.name] = std::move(record);
     const auto skip_inline_file_suffix =
         [&](const ::xmpp::FileMetadata &meta) -> bool {
             if (!icat_enabled || !is_image_mime_type(meta.mime))

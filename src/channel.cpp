@@ -1782,15 +1782,56 @@ int weechat::channel::send_message(std::string_view to, std::string_view body, b
     }
     else
     {
+        // XEP-0514: substitute known :shortcode: custom emoji first.
+        auto emoji_sub = account.custom_emojis.empty()
+            ? ::xmpp::EmojiSubstitution{}
+            : ::xmpp::substitute_custom_emojis(body_str, account.custom_emojis);
+        const std::string &send_body =
+            emoji_sub.uses.empty() ? body_str : emoji_sub.body;
+
         // XEP-0394: generate markup from XEP-0393 ad-hoc syntax when present.
-        if (auto generated = generate_xep394_markup(body_str))
+        std::optional<stanza::spec> markup_spec;
+        std::string final_body = send_body;
+        if (auto generated = generate_xep394_markup(send_body))
         {
-            msg.body(generated->body);
-            auto markup_spec = build_xep394_markup(*generated);
-            msg.child(markup_spec);
+            final_body = generated->body;
+            markup_spec.emplace(build_xep394_markup(*generated));
         }
-        else
-            msg.body(body_str);
+        msg.body(final_body);
+
+        if (markup_spec || !emoji_sub.uses.empty())
+        {
+            if (!markup_spec)
+                markup_spec.emplace(stanza::xep0394::markup());
+            std::vector<std::string> shared_names;
+            for (const auto &use : emoji_sub.uses)
+            {
+                const auto &rec = account.custom_emojis.at(use.name);
+                stanza::xep0394::span span(use.start_cp, use.end_cp);
+                auto emoji_el = stanza::xep0514::emoji(
+                    use.name, rec.hash_algo, rec.hash_b64);
+                span.child(emoji_el);
+                markup_spec->child(span);
+                if (!std::ranges::contains(shared_names, use.name))
+                {
+                    shared_names.push_back(use.name);
+                    stanza::xep0447::file f;
+                    f.media_type(rec.mime).name(rec.name).size(rec.size_raw);
+                    if (rec.width > 0 && rec.height > 0)
+                        f.width(rec.width).height(rec.height);
+                    for (const auto &h : rec.hashes)
+                        f.add_hash(stanza::xep0447::hash(h.algo, h.value_b64));
+                    stanza::xep0447::file_sharing fs;
+                    fs.file(f);
+                    stanza::xep0447::sources os;
+                    stanza::xep0447::url_data ud(rec.url);
+                    os.add(ud);
+                    fs.sources(os);
+                    msg.file_sharing(fs);
+                }
+            }
+            msg.child(*markup_spec);
+        }
         set_transport(weechat::channel::transport::PLAIN, 0);
     }
 
