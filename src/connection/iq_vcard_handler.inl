@@ -27,6 +27,22 @@ bool weechat::connection::handle_vcard_iq_event(xmpp_stanza_t *stanza, std::stri
         }
         if (pending.publishing) {
             ui->printf_network(fmt::format("vCard field {} updated", pending.field));
+            // XEP-0292: mirror the merged vCard to the vCard4 PEP node.
+            if (pending.vcard4_fields)
+            {
+                pending.vcard4_fields->photo_mime = pending.vcard4_photo_mime;
+                pending.vcard4_fields->photo_b64 = pending.vcard4_photo_b64;
+                auto vcard4_el = ::xmpp::build_vcard4(*pending.vcard4_fields);
+                auto iq = stanza::iq()
+                    .type("set")
+                    .id(stanza::uuid(account.context))
+                    .from(own_jid_str)
+                    .pubsub(stanza::xep0060::pubsub().publish(
+                        stanza::xep0060::publish("urn:xmpp:vcard4").item(
+                            stanza::xep0060::item().payload(vcard4_el))));
+                account.connection.send(iq.build(account.context).get());
+                ui->printf_network("vCard4 published (XEP-0292)");
+            }
             return true;
         }
         const auto existing = view.child("vCard", "vcard-temp");
@@ -40,6 +56,30 @@ bool weechat::connection::handle_vcard_iq_event(xmpp_stanza_t *stanza, std::stri
         if (!merged) {
             ui->printf_error(merged.error());
             return true;
+        }
+        // Snapshot merged fields + photo for the vCard4 mirror publish on ack.
+        {
+            auto merged_built = merged->build(account.context);
+            const ::xmpp::StanzaView merged_view(merged_built.get());
+            pending.vcard4_fields =
+                ::xmpp::vcard_fields_from_stanza(merged_view);
+            if (!pending.photo_b64.empty())
+            {
+                pending.vcard4_photo_mime = pending.photo_mime;
+                pending.vcard4_photo_b64 = pending.photo_b64;
+            }
+            else if (const ::xmpp::StanzaView photo_el = merged_view.child("PHOTO");
+                     photo_el.valid())
+            {
+                const ::xmpp::StanzaView type_el = photo_el.child("TYPE");
+                const ::xmpp::StanzaView binval_el = photo_el.child("BINVAL");
+                if (binval_el.valid())
+                {
+                    pending.vcard4_photo_mime =
+                        type_el.valid() ? type_el.text() : std::string{"image/png"};
+                    pending.vcard4_photo_b64 = binval_el.text();
+                }
+            }
         }
         const auto publish_id = stanza::uuid(account.context);
         auto request = stanza::iq().type("set").id(publish_id);
@@ -190,8 +230,18 @@ bool weechat::connection::handle_vcard4_pubsub_iq_event(xmpp_stanza_t *stanza, s
         return false;
 
     const char *from_jid = from ? from : own_jid_str.data();
+
+    struct t_gui_buffer *target_buf = account.buffer;
+    bool is_whois = false;
     if (id)
-        account.whois_queries.erase(id);
+    {
+        if (auto it = account.whois_queries.find(id); it != account.whois_queries.end())
+        {
+            target_buf = it->second.buffer;
+            account.whois_queries.erase(it);
+            is_whois = true;
+        }
+    }
 
     ::xmpp::StanzaView item = items.child("item");
     if (!item.valid())
@@ -201,7 +251,92 @@ bool weechat::connection::handle_vcard4_pubsub_iq_event(xmpp_stanza_t *stanza, s
     if (!vcard4.valid())
         return false;
 
-    XDEBUG("vCard4 auto-fetched for {}", from_jid);
+    const ::xmpp::vcard_temp_fields fields =
+        ::xmpp::vcard4_fields_from_stanza(vcard4);
+
+    weechat::user *u = weechat::user::search(&account, from_jid);
+    if (u)
+    {
+        if (fields.fn)       u->profile.fn        = *fields.fn;
+        if (fields.nickname) u->profile.nickname  = *fields.nickname;
+        if (fields.email)    u->profile.email     = *fields.email;
+        if (fields.url)      u->profile.url       = *fields.url;
+        if (fields.note)     u->profile.note      = *fields.note;
+        if (fields.org)      u->profile.org       = *fields.org;
+        if (fields.title)    u->profile.title     = *fields.title;
+        if (fields.tel)      u->profile.tel       = *fields.tel;
+        if (fields.bday)     u->profile.bday      = *fields.bday;
+        u->profile.vcard_fetched = true;
+    }
+
+    if (!fields.photo_b64.empty()
+        && weechat::avatar::apply_pep_data_b64(account, from_jid, fields.photo_b64))
+    {
+        if (u && !u->profile.avatar_data.empty())
+        {
+            u->profile.avatar_hash =
+                weechat::avatar::calculate_hash(u->profile.avatar_data);
+            if (is_whois)
+            {
+                // Display the profile picture inline when icat is enabled
+                // (invoke_icat_preview itself checks xmpp.look.icat).
+                std::error_code ec;
+                const std::string cache_dir =
+                    weechat::avatar::get_cache_dir(account);
+                std::filesystem::create_directories(cache_dir, ec);
+                const std::string ext =
+                    fields.photo_mime == "image/jpeg" ? ".jpg"
+                    : fields.photo_mime == "image/gif" ? ".gif"
+                    : fields.photo_mime == "image/webp" ? ".webp" : ".png";
+                const std::string path = fmt::format(
+                    "{}/{}{}", cache_dir, u->profile.avatar_hash, ext);
+                std::ofstream out(path, std::ios::binary);
+                if (out)
+                {
+                    out.write(reinterpret_cast<const char *>(
+                                  u->profile.avatar_data.data()),
+                              static_cast<std::streamsize>(
+                                  u->profile.avatar_data.size()));
+                    out.close();
+                    weechat::icat_preview_request req;
+                    req.buffer = target_buf;
+                    req.source = path;
+                    req.mime = fields.photo_mime;
+                    invoke_icat_preview(req, account);
+                }
+            }
+        }
+    }
+
+    if (is_whois)
+    {
+        auto target_ui = weechat::UiPort::for_buffer(target_buf);
+        target_ui->printf_network(fmt::format("vCard4 for {}:", from_jid));
+        auto print_field = [&](const char *label,
+                               const std::optional<std::string> &val) {
+            if (val && !val->empty())
+                target_ui->printf(fmt::format(
+                    "  {}{}{} {}",
+                    weechat::RuntimePort::default_runtime().color("bold"), label,
+                    weechat::RuntimePort::default_runtime().color("reset"), *val));
+        };
+        print_field("Full name:", fields.fn);
+        print_field("Nickname:", fields.nickname);
+        print_field("Birthday:", fields.bday);
+        print_field("Organisation:", fields.org);
+        print_field("Title:", fields.title);
+        print_field("Email:", fields.email);
+        print_field("Phone:", fields.tel);
+        print_field("URL:", fields.url);
+        print_field("Note:", fields.note);
+        if (!fields.photo_b64.empty())
+            print_field("Photo:", std::optional<std::string>{
+                fields.photo_mime.empty() ? "yes" : fields.photo_mime});
+    }
+    else
+    {
+        XDEBUG("vCard4 auto-fetched for {}", from_jid);
+    }
     return true;
 }
 

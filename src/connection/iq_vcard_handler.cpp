@@ -3,6 +3,8 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 #include <memory>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <string_view>
 #include <fmt/core.h>
@@ -22,6 +24,8 @@
 #include "xmpp/iq_bookmarks.hh"
 #include "xmpp/xep-0054.inl"
 #include "xmpp/xep-0292.inl"
+#include "avatar.hh"
+#include "weechat/icat_preview.hh"
 #include "weechat/ui_port.hh"
 
 #pragma GCC diagnostic push

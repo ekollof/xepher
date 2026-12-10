@@ -104,6 +104,19 @@ void weechat::connection::handle_pubsub_pep_event(xmpp_stanza_t *stanza, std::st
             }
         }
         
+        // XEP-0292: vCard4 — pure notifications carry no payload (Example 5);
+        // re-fetch silently into the profile.
+        if (!items_node.empty() && weechat_strcasecmp(items_node.c_str(), "urn:xmpp:vcard4") == 0)
+        {
+            const char *from_jid = from ? from : own_jid;
+            xmpp_stanza_t *iq = ::xmpp::xep0292::vcard4_request(account.context, from_jid);
+            const std::string req_id = ::xmpp::StanzaView(iq).attr_string("id");
+            if (!req_id.empty())
+                account.whois_queries[req_id] = {account.buffer, std::string(from_jid)};
+            account.connection.send(iq);
+            xmpp_stanza_release(iq);
+        }
+
         // XEP-0402: PEP Native Bookmarks — incremental push notification.
         // The server sends individual <item> or <retract> events; this is
         // NOT a full dump, so we MUST NOT clear the bookmarks map here.

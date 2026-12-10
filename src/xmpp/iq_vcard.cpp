@@ -170,4 +170,171 @@ bool is_vcard4_pubsub_node(const std::string_view node)
     return node == "urn:xmpp:vcard4";
 }
 
+namespace {
+
+// vCard4 text properties wrap values in <text> (RFC 6351); tel/email may
+// instead carry a <uri> (tel:/mailto:). Accept either, plus bare text.
+[[nodiscard]] std::string vcard4_value_text(const StanzaView el)
+{
+    if (!el.valid())
+        return {};
+    if (const StanzaView t = el.child("text"); t.valid() && !t.text().empty())
+        return t.text();
+    if (const StanzaView u = el.child("uri"); u.valid())
+    {
+        std::string v = u.text();
+        for (const std::string_view scheme : {"mailto:", "tel:"})
+        {
+            if (v.starts_with(scheme))
+            {
+                v.erase(0, scheme.size());
+                break;
+            }
+        }
+        return v;
+    }
+    return el.text();
+}
+
+[[nodiscard]] std::string vcard4_named_text(const StanzaView parent,
+                                            std::string_view name)
+{
+    return vcard4_value_text(parent.child(std::string(name)));
+}
+
+struct vcard4_named_el : stanza::spec {
+    vcard4_named_el(std::string_view name, std::string_view value) : spec(name)
+    {
+        struct text_el : virtual public stanza::spec {
+            text_el(std::string_view v) : spec("text") { text(v); }
+        } t(value);
+        child(t);
+    }
+};
+
+struct vcard4_root : stanza::spec {
+    vcard4_root() : spec("vcard") { xmlns<::vcard4>(); }
+};
+
+}  // namespace
+
+vcard_temp_fields vcard4_fields_from_stanza(const StanzaView vcard)
+{
+    vcard_temp_fields f;
+    if (!vcard.valid())
+        return f;
+
+    auto set_if_present = [](std::optional<std::string> &slot, std::string v) {
+        if (!v.empty())
+            slot = std::move(v);
+    };
+    set_if_present(f.fn, vcard4_named_text(vcard, "fn"));
+    set_if_present(f.nickname, vcard4_named_text(vcard, "nickname"));
+    set_if_present(f.email, vcard4_named_text(vcard, "email"));
+    set_if_present(f.url, vcard4_named_text(vcard, "url"));
+    set_if_present(f.note, vcard4_named_text(vcard, "note"));
+    set_if_present(f.title, vcard4_named_text(vcard, "title"));
+    set_if_present(f.tel, vcard4_named_text(vcard, "tel"));
+
+    if (const StanzaView bday = vcard.child("bday"); bday.valid())
+    {
+        std::string v = vcard4_value_text(bday.child("date"));
+        if (v.empty())
+            v = bday.text();
+        set_if_present(f.bday, std::move(v));
+    }
+    if (const StanzaView org = vcard.child("org"); org.valid())
+        set_if_present(f.org, vcard4_named_text(org, "name"));
+
+    if (const StanzaView photo = vcard.child("photo"); photo.valid())
+    {
+        if (const StanzaView data = photo.child("data"); data.valid())
+            f.photo_b64 = data.text();
+        if (const StanzaView params = photo.child("parameters"); params.valid())
+            f.photo_mime = params.child("mediatype").text();
+        if (f.photo_mime.empty())
+            f.photo_mime = photo.child("mediatype").text();
+    }
+    return f;
+}
+
+stanza::spec build_vcard4(const vcard_temp_fields &fields)
+{
+    vcard4_root root;
+
+    auto add_text_prop = [&](std::string_view name, const std::string &value) {
+        if (!value.empty())
+            root.child(vcard4_named_el(name, value));
+    };
+
+    const std::string fn_value = fields.fn && !fields.fn->empty()
+        ? *fields.fn
+        : (fields.nickname ? *fields.nickname : std::string{});
+    add_text_prop("fn", fn_value);
+    if (fields.nickname)
+        add_text_prop("nickname", *fields.nickname);
+    if (fields.email)
+        add_text_prop("email", *fields.email);
+    if (fields.url)
+        add_text_prop("url", *fields.url);
+    const std::string note_value = fields.note && !fields.note->empty()
+        ? *fields.note
+        : (fields.desc ? *fields.desc : std::string{});
+    add_text_prop("note", note_value);
+    if (fields.title)
+        add_text_prop("title", *fields.title);
+    if (fields.tel)
+        add_text_prop("tel", *fields.tel);
+    if (fields.bday && !fields.bday->empty())
+    {
+        struct bday_el : virtual public stanza::spec {
+            bday_el(std::string_view v) : spec("bday")
+            {
+                struct date_el : virtual public stanza::spec {
+                    date_el(std::string_view d) : spec("date") { text(d); }
+                } d(v);
+                child(d);
+            }
+        } el(*fields.bday);
+        root.child(el);
+    }
+    if (fields.org && !fields.org->empty())
+    {
+        struct org_el : virtual public stanza::spec {
+            org_el(std::string_view v) : spec("org")
+            {
+                struct name_el : virtual public stanza::spec {
+                    name_el(std::string_view n) : spec("name") { text(n); }
+                } ne(v);
+                child(ne);
+            }
+        } el(*fields.org);
+        root.child(el);
+    }
+    if (!fields.photo_b64.empty())
+    {
+        struct photo_el : virtual public stanza::spec {
+            photo_el(std::string_view mime, std::string_view b64) : spec("photo")
+            {
+                struct params_el : virtual public stanza::spec {
+                    params_el(std::string_view m) : spec("parameters")
+                    {
+                        struct mt_el : virtual public stanza::spec {
+                            mt_el(std::string_view v) : spec("mediatype") { text(v); }
+                        } mt(m);
+                        child(mt);
+                    }
+                } params(mime.empty() ? std::string_view{"image/png"} : mime);
+                child(params);
+                struct data_el : virtual public stanza::spec {
+                    data_el(std::string_view v) : spec("data") { text(v); }
+                } data(b64);
+                child(data);
+            }
+        } el(fields.photo_mime, fields.photo_b64);
+        root.child(el);
+    }
+    return root;
+}
+
 }  // namespace xmpp

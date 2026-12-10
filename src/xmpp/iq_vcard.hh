@@ -32,9 +32,18 @@ struct vcard_temp_fields {
     std::optional<std::string> tel;
     std::optional<std::string> bday;
     std::optional<std::string> note;
+    // XEP-0292 vCard4 photo (embedded data), when present.
+    std::string photo_mime;
+    std::string photo_b64;
 };
 
 [[nodiscard]] XMPP_TEST_EXPORT vcard_temp_fields vcard_fields_from_stanza(StanzaView vcard);
+
+// XEP-0292: parse a vCard4 element into the shared field set.
+[[nodiscard]] XMPP_TEST_EXPORT vcard_temp_fields vcard4_fields_from_stanza(StanzaView vcard);
+
+// XEP-0292: build a vCard4 element from the shared field set (+ photo).
+[[nodiscard]] XMPP_TEST_EXPORT stanza::spec build_vcard4(const vcard_temp_fields &fields);
 
 [[nodiscard]] XMPP_TEST_EXPORT bool apply_vcard_set_field_override(
     vcard_temp_fields &fields,

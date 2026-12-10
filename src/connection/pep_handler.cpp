@@ -21,6 +21,7 @@
 #include "xmpp/node.hh"
 #include "xmpp/stanza_view.hh"
 #include "xmpp/stanza.hh"
+#include "xmpp/xep-0292.inl"
 #include "connection/internal.hh"
 #include "omemo.hh"
 #include "xmpp/atom.hh"

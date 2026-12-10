@@ -30,6 +30,7 @@
 #include "strophe_compat.hh"
 #include "pgp.hh"
 #include "omemo.hh"
+#include "xmpp/iq_vcard.hh"
 #include "config.hh"
 #include "channel.hh"
 #include "xmpp/message_bob.hh"
@@ -355,6 +356,10 @@ namespace weechat
             // /setavatar instead of a single-field /setvcard edit.
             std::string photo_mime;
             std::string photo_b64;
+            // Fully merged fields for the vCard4 mirror publish on ack.
+            std::optional<::xmpp::vcard_temp_fields> vcard4_fields;
+            std::string vcard4_photo_mime;
+            std::string vcard4_photo_b64;
         };
         std::unordered_map<std::string, setvcard_query_info> setvcard_queries;  // iq_id -> info
 

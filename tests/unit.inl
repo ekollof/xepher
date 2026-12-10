@@ -4538,3 +4538,51 @@ TEST_CASE("moved statement and gone parsers cross-check")
     CHECK(pres_xml.contains("<old-jid>old@example.net</old-jid>"));
 }
 
+TEST_CASE("vcard4 fields parse and build round-trip")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    xmpp_stanza_t *vc = xmpp_stanza_new_from_string(
+        env.ctx,
+        "<vcard xmlns='urn:ietf:params:xml:ns:vcard-4.0'>"
+        "<fn><text>Alice Liddell</text></fn>"
+        "<nickname><text>alice</text></nickname>"
+        "<email><text>alice@example.net</text></email>"
+        "<url><text>https://example.net/</text></url>"
+        "<note><text>curiouser</text></note>"
+        "<bday><date>1852-05-04</date></bday>"
+        "<org><name>Wonderland Ltd</name></org>"
+        "<title><text>CEO</text></title>"
+        "<tel><uri>tel:+1-555-0100</uri></tel>"
+        "<photo><parameters><mediatype>image/png</mediatype></parameters>"
+        "<data>aGVsbG8=</data></photo>"
+        "</vcard>");
+    REQUIRE(vc != nullptr);
+
+    const auto fields = xmpp::vcard4_fields_from_stanza(xmpp::StanzaView(vc));
+    xmpp_stanza_release(vc);
+    REQUIRE(fields.fn.has_value());
+    CHECK(*fields.fn == "Alice Liddell");
+    REQUIRE(fields.nickname.has_value());
+    CHECK(*fields.nickname == "alice");
+    REQUIRE(fields.email.has_value());
+    CHECK(*fields.email == "alice@example.net");
+    REQUIRE(fields.bday.has_value());
+    CHECK(*fields.bday == "1852-05-04");
+    REQUIRE(fields.org.has_value());
+    CHECK(*fields.org == "Wonderland Ltd");
+    REQUIRE(fields.tel.has_value());
+    CHECK(*fields.tel == "+1-555-0100");
+    CHECK(fields.photo_mime == "image/png");
+    CHECK(fields.photo_b64 == "aGVsbG8=");
+
+    auto built = xmpp::build_vcard4(fields);
+    const std::string xml = stanza_to_xml(env.ctx, built.build(env.ctx).get());
+    CHECK(xml.contains("<fn><text>Alice Liddell</text></fn>"));
+    CHECK(xml.contains("<nickname><text>alice</text></nickname>"));
+    CHECK(xml.contains("<mediatype>image/png</mediatype>"));
+    CHECK(xml.contains("<data>aGVsbG8=</data>"));
+    CHECK(xml.contains("<bday><date>1852-05-04</date></bday>"));
+}
+
