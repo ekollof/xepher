@@ -374,6 +374,28 @@ esfs_run_download_decrypt(esfs_download_ctx &ctx, std::string_view downloads_dir
     pt_len += static_cast<size_t>(final_len);
     plaintext.resize(pt_len);
 
+    // XEP-0300: verify plaintext hashes from <file> metadata when present.
+    // (The GCM tag above already authenticates the ciphertext; this checks
+    // the decrypted bytes against the sender-declared plaintext hashes.)
+    for (const auto &h : ctx.hashes)
+    {
+        const EVP_MD *md = h.algo == "sha-256" ? EVP_sha256()
+            : h.algo == "sha-512" ? EVP_sha512() : nullptr;
+        if (!md)
+            continue;
+        auto expected = esfs_b64_decode(h.value_b64);
+        if (!expected)
+            continue;  // malformed metadata value: nothing to compare against
+        unsigned char digest[EVP_MAX_MD_SIZE];
+        unsigned int digest_len = 0;
+        if (EVP_Digest(plaintext.data(), plaintext.size(), digest,
+                       &digest_len, md, nullptr) != 1)
+            return std::unexpected("esfs: hash computation failed");
+        if (*expected != std::vector<unsigned char>(digest, digest + digest_len))
+            return std::unexpected(fmt::format(
+                "esfs: {} hash mismatch (integrity check failed)", h.algo));
+    }
+
     std::string safe_name = ctx.filename;
     std::ranges::for_each(safe_name, [](char &c){ if (c == '/' || c == '\0') c = '_'; });
     if (safe_name.empty()) safe_name = "esfs_file";
@@ -465,7 +487,8 @@ void esfs_start_download(std::string_view cipher_url,
                          struct t_gui_buffer *buf,
                          weechat::account *account_ptr,
                          std::string_view channel_jid,
-                         std::string_view stable_id)
+                         std::string_view stable_id,
+                         const std::vector<::xmpp::FileHash> &hashes)
 {
     // Layer 1: in-flight dedup — same cipher_url already being downloaded this session.
     bool already_inflight = std::ranges::any_of(g_esfs_downloads,
@@ -492,6 +515,7 @@ void esfs_start_download(std::string_view cipher_url,
     ctx.account_ptr   = account_ptr;
     ctx.channel_jid   = std::string(channel_jid);
     ctx.stable_id     = std::string(stable_id);
+    ctx.hashes        = hashes;
     ctx.pipe_read_fd  = pipe_fds[0];
     ctx.pipe_write_fd = pipe_fds[1];
 
@@ -523,7 +547,8 @@ esfs_download_sync(std::string_view cipher_url,
                    std::string_view iv_b64,
                    weechat::account *account_ptr,
                    std::string_view channel_jid,
-                   std::string_view stable_id)
+                   std::string_view stable_id,
+                   const std::vector<::xmpp::FileHash> &hashes)
 {
     if (!account_ptr || cipher_url.empty())
         return std::unexpected("invalid esfs sync args");
@@ -542,6 +567,7 @@ esfs_download_sync(std::string_view cipher_url,
     ctx.account_ptr = account_ptr;
     ctx.channel_jid = std::string(channel_jid);
     ctx.stable_id   = std::string(stable_id);
+    ctx.hashes      = hashes;
 
     const std::string downloads_dir = esfs_build_downloads_dir(channel_jid);
     auto path = esfs_run_download_decrypt(ctx, downloads_dir);

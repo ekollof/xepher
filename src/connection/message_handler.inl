@@ -1920,7 +1920,7 @@ message_handler_after_omemo:
                 {
                     if (auto path = esfs_download_sync(
                             enc.ciphertext_url, enc.meta.name, enc.key_b64, enc.iv_b64,
-                            &account, esfs_channel_jid, esfs_stable_id))
+                            &account, esfs_channel_jid, esfs_stable_id, enc.meta.hashes))
                     {
                         sims_suffix += ::xmpp::format_encrypted_file_saved_suffix(
                             enc.meta.name, *path);
@@ -1937,7 +1937,7 @@ message_handler_after_omemo:
                 {
                     esfs_start_download(enc.ciphertext_url, enc.meta.name, enc.key_b64, enc.iv_b64,
                                         channel ? channel->buffer : account.buffer,
-                                        &account, esfs_channel_jid, esfs_stable_id);
+                                        &account, esfs_channel_jid, esfs_stable_id, enc.meta.hashes);
                     sims_suffix += ::xmpp::format_encrypted_file_suffix(
                         enc.meta.name, enc.meta.size_raw);
                 }

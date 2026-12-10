@@ -24,6 +24,7 @@
 #include <strophe.h>
 
 #include "connection/strophe_stream_features.hh"
+#include "xmpp/message_media.hh"
 
 // Forward declarations
 namespace weechat {
@@ -168,6 +169,7 @@ struct esfs_download_ctx {
     weechat::account *account_ptr = nullptr; // non-owning; valid for plugin lifetime
     std::string channel_jid;
     std::string stable_id;    // stanza_id ?? origin_id ?? message id
+    std::vector<::xmpp::FileHash> hashes;  // XEP-0300 plaintext hashes to verify
 
     // Communication pipe (read-end watched by weechat_hook_fd)
     int pipe_read_fd  = -1;
@@ -196,7 +198,8 @@ void esfs_start_download(std::string_view cipher_url,
                          struct t_gui_buffer *buf,
                          weechat::account *account_ptr,
                          std::string_view channel_jid,
-                         std::string_view stable_id);
+                         std::string_view stable_id,
+                         const std::vector<::xmpp::FileHash> &hashes);
 
 // Synchronous ESFS download/decrypt for MAM replay (blocks until complete).
 [[nodiscard]] std::expected<std::string, std::string>
@@ -206,7 +209,8 @@ esfs_download_sync(std::string_view cipher_url,
                    std::string_view iv_b64,
                    weechat::account *account_ptr,
                    std::string_view channel_jid,
-                   std::string_view stable_id);
+                   std::string_view stable_id,
+                   const std::vector<::xmpp::FileHash> &hashes);
 
 // ── OG / HTML-title async URL preview fetch ───────────────────────────────────
 // Fetches a URL in a background thread, parses OpenGraph meta tags (and falls
