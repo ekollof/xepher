@@ -263,6 +263,10 @@ namespace weechat
         // (set only when a conflict retry made us join under a suffix).
         std::string revert_nick;
 
+        // Self-ping rejoins only restore presence: skip the full first-join
+        // history replay and disco/affiliation queries on their status 110.
+        bool rejoin_suppress_catchup = false;
+
         // XEP-0085: JIDs that have sent us at least one chat state notification,
         // meaning they support the protocol and we may send states back to them.
         // For MUC we always send (room echoes tell us all clients support it).

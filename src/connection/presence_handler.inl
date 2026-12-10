@@ -13,8 +13,14 @@ void reclaim_muc_nick(weechat::account &account, weechat::channel &channel)
         channel.revert_nick.clear();
         return;
     }
-    if (!channel.find_member_by_nick(channel.revert_nick).empty())
-        return;
+    // remove_member()/set_member_offline() only clear member.present, so a
+    // departed ghost still matches find_member_by_nick(); check the flag.
+    const std::string ghost = channel.find_member_by_nick(channel.revert_nick);
+    if (!ghost.empty())
+    {
+        if (auto m = channel.member_search(ghost); m && (*m)->present)
+            return;
+    }
 
     const std::string nick = channel.revert_nick;
     channel.revert_nick.clear();  // single attempt; a conflict here is reported
@@ -109,16 +115,18 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
         // Skip generic "Unspecified" errors that don't have useful context
         if (error.reason != "Unspecified" || error.description)
         {
-            const bool join_conflict =
-                pres.has_muc && error.reason == "Nickname Conflict"
-                && channel->type == weechat::channel::chat_type::MUC
-                && channel->joining;
+            const bool muc_channel =
+                channel->type == weechat::channel::chat_type::MUC;
+            const bool nick_conflict =
+                pres.has_muc && muc_channel
+                && error.reason == "Nickname Conflict";
+            const bool join_conflict = nick_conflict && channel->joining;
             const bool membership_required =
                 pres.has_muc && error.reason == "Not on Member List";
             auto ui = weechat::UiPort::for_buffer(channel->buffer);
 
-            // A handled join conflict prints its own, actionable line below.
-            if (!join_conflict)
+            // Conflicts and nick-change refusals print their own line below.
+            if (!join_conflict && !nick_conflict)
             {
                 std::string msg = fmt::format("[!]\t{}{}{}{}{}{}",
                                               weechat::RuntimePort::default_runtime().xmpp_color("gray").c_str(),
@@ -130,6 +138,7 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                 ui->printf(msg);
             }
 
+            bool join_retry_sent = false;
             if (join_conflict)
             {
                 const std::string attempted = !pres.from->resource.empty()
@@ -150,6 +159,7 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                     ::xmpp::send_muc_join_presence(
                         account, fmt::format("{}/{}", channel->id, retry_nick),
                         channel->join_password);
+                    join_retry_sent = true;
                 }
                 else
                 {
@@ -162,12 +172,35 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                         WEECHAT_XMPP_PLUGIN_NAME, channel->id));
                 }
             }
+            else if (nick_conflict)
+            {
+                // Refused /nick or a reclaim that lost the race for the nick.
+                const std::string attempted = !pres.from->resource.empty()
+                    ? pres.from->resource : std::string(channel->own_nick());
+                const std::string current{channel->own_nick()};
+                ui->printf_error(fmt::format(
+                    "{}: nickname \"{}\" is already in use in this room — "
+                    "staying as \"{}\"",
+                    WEECHAT_XMPP_PLUGIN_NAME, attempted, current));
+            }
             else if (membership_required)
             {
                 ui->printf_error(fmt::format(
                     "{}: this room may require membership — "
                     "try /mucregister [nick] or /mucregister query",
                     WEECHAT_XMPP_PLUGIN_NAME));
+            }
+
+            // Any other failed join (password required, banned, max users, a
+            // second conflict, …) must not leave us stuck in the joining
+            // state: self-ping skips rooms while it is set.
+            if (pres.has_muc && muc_channel && channel->joining
+                && !join_retry_sent)
+            {
+                channel->joining = false;
+                channel->join_conflict_retries = 0;
+                channel->join_password.clear();
+                channel->rejoin_suppress_catchup = false;
             }
         }
         else
@@ -245,10 +278,15 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                     // actually in the joining state (joining == true means this is the first
                     // status-110 for this session).  If joining is already false we are already
                     // in the room and this is just a roster update — do nothing.
+                    // Quiet self-ping rejoins restore presence only: fetch just
+                    // new messages and skip the first-join replay/disco work, so
+                    // a slow network cannot trigger a full history replay.
                     if (channel)
                     {
                         const bool was_joining = channel->joining;
+                        const bool quiet_rejoin = channel->rejoin_suppress_catchup;
                         channel->joining = false;
+                        channel->rejoin_suppress_catchup = false;
                         if (was_joining)
                         {
                             channel->join_conflict_retries = 0;
@@ -276,16 +314,17 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                                 account.mam_cache_set_last_timestamp(channel->id, 0);
                             }
 
-                            // Replay any LMDB-cached messages into the buffer first.
-                            if (channel->last_mam_fetch > 0)
+                            // Replay LMDB-cached messages only for a real first
+                            // join; a quiet self-ping rejoin already showed them.
+                            if (!quiet_rejoin && channel->last_mam_fetch > 0)
                                 account.mam_cache_load_messages(channel->id, channel->buffer);
 
-                            // If we fetched recently, only request new messages.
-                            // Exception: on the very first join of this room in the current
-                            // WeeChat session (was_joining), always do the full configured
-                            // history fetch. The 300s throttle is only for subsequent
-                            // presence updates while already joined.
-                            if (channel->last_mam_fetch > 0 &&
+                            // Quiet rejoin: we were in the room, so only ask for
+                            // messages since the last fetch. Real joins always do
+                            // the full configured history fetch.
+                            if (quiet_rejoin && channel->last_mam_fetch > 0)
+                                start = channel->last_mam_fetch;
+                            else if (channel->last_mam_fetch > 0 &&
                                 (now - channel->last_mam_fetch) < 300 &&
                                 !was_joining)
                                 start = channel->last_mam_fetch;
@@ -306,7 +345,8 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                         // on MUC join, kick off member list discovery so we can obtain
                         // real JIDs for all occupants (required for MUC OMEMO).
                         // We use disco#items here; results are handled in iq_handler.
-                        if (was_joining && channel->type == weechat::channel::chat_type::MUC)
+                        if (was_joining && !quiet_rejoin
+                            && channel->type == weechat::channel::chat_type::MUC)
                         {
                             std::string disco_id = stanza::uuid(account.context);
                             account.connection.send(
@@ -564,7 +604,12 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                         {
                             account.nickname(new_nick);
                             if (channel)
+                            {
                                 channel->set_self_nick(new_nick);
+                                // An explicit /nick succeeded; it supersedes a
+                                // pending conflict-retry revert.
+                                channel->revert_nick.clear();
+                            }
                         }
                         // user pointer may be invalidated by finish_nick_change
                         user = nullptr;
@@ -572,16 +617,8 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                     else if (user->profile.affiliation.has_value())
                         channel->set_member_offline(pres.from->full, user);
                     else
-                    {
                         channel->remove_member(pres.from->full,
                                                pres.status.value_or(""));
-                        // If the occupant holding our preferred nick left,
-                        // reclaim it now that it is free.
-                        if (channel->type == weechat::channel::chat_type::MUC
-                            && !channel->revert_nick.empty()
-                            && pres.from->resource == channel->revert_nick)
-                            reclaim_muc_nick(account, *channel);
-                    }
                 }
                 else
                 {
@@ -684,6 +721,12 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                 account.connection.send(unlock_iq.build(account.context).get());
             }
         }
+
+        // The preferred nick may have just become free (occupant left, timed
+        // out, or changed nick); reclaim it if so. Runs after both the
+        // set_member_offline and remove_member paths.
+        if (channel)
+            reclaim_muc_nick(account, *channel);
     }
     else
     {

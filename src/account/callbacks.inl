@@ -99,6 +99,7 @@ int weechat::account::idle_timer_cb(const void *pointer, void *data, int remaini
                         nick = std::string(own);
                     it->second.joining = true;
                     it->second.join_conflict_retries = 0;
+                    it->second.rejoin_suppress_catchup = true;
                 }
                 const std::string rejoin_jid = ::xmpp::muc_presence_jid(
                     query.muc_room, {}, nick, account->jid());

@@ -52,6 +52,7 @@ void send_muc_join_presence(weechat::account &account,
 
 void rejoin_open_mucs(weechat::account &account, const std::string_view reason)
 {
+    const std::string account_nick(account.nickname());
     const std::string account_jid(account.jid());
     const std::string reason_str(reason.empty() ? "reconnect" : reason);
 
@@ -62,15 +63,16 @@ void rejoin_open_mucs(weechat::account &account, const std::string_view reason)
         if (is_biboumi_gateway_room(room_jid))
             continue;
 
-        // Rejoin with the nick we last used in this room (including a
-        // nickname-conflict suffix) so a lingering ghost cannot bounce us
-        // between the original and suffixed nick on every reconnect.
+        // Prefer the nick we last used in this room (own_nick, which also
+        // falls back to the bookmark/account nick) so a nickname-conflict
+        // suffix is kept and a lingering ghost cannot bounce us back.
         const std::string pres_jid = muc_presence_jid(
-            room_jid, {}, ch.own_nick(), account_jid);
+            room_jid, ch.own_nick(), account_nick, account_jid);
 
         // Reset join flood filter so history/occupants refresh like a real join.
         ch.joining = true;
         ch.join_conflict_retries = 0;
+        ch.rejoin_suppress_catchup = false;
         weechat::UiPort::for_buffer(account.buffer)->printf_network(
             fmt::format("Re-joining MUC after {}: {}", reason_str, room_jid));
         send_muc_join_presence(account, pres_jid);

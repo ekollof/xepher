@@ -110,6 +110,7 @@ bool weechat::connection::handle_ping_iq_event(xmpp_stanza_t *stanza, std::strin
                         nick = std::string(own);
                     ch_it->second.joining = true;
                     ch_it->second.join_conflict_retries = 0;
+                    ch_it->second.rejoin_suppress_catchup = true;
                 }
                 const std::string rejoin_jid = ::xmpp::muc_presence_jid(
                     room_jid, {}, nick, account.jid());
