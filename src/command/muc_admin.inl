@@ -692,6 +692,9 @@ int command__muc_nick(const void *pointer, void *data,
 
     const char *new_nick = argv[1];
 
+    /* An explicit nick change supersedes a pending conflict-retry revert. */
+    ptr_channel->revert_nick.clear();
+
     /* Send presence to room@muc/newnick — the server will respond with
      * a presence from room@muc/newnick that updates our local nick. */
     ::jid ch_jid(nullptr, ptr_channel->id);

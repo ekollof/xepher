@@ -1,3 +1,35 @@
+namespace {
+
+// XEP-0045 §7.2.8: after a nickname-conflict retry we joined under a suffixed
+// nick. Switch back to the original once it is free again (the stale occupant
+// left or was timed out by the server).
+void reclaim_muc_nick(weechat::account &account, weechat::channel &channel)
+{
+    if (channel.type != weechat::channel::chat_type::MUC
+        || channel.revert_nick.empty() || channel.joining)
+        return;
+    if (channel.own_nick() == channel.revert_nick)
+    {
+        channel.revert_nick.clear();
+        return;
+    }
+    if (!channel.find_member_by_nick(channel.revert_nick).empty())
+        return;
+
+    const std::string nick = channel.revert_nick;
+    channel.revert_nick.clear();  // single attempt; a conflict here is reported
+    if (channel.buffer)
+        weechat::UiPort::for_buffer(channel.buffer)->printf_info(fmt::format(
+            "{}: nickname \"{}\" is free again — switching back",
+            WEECHAT_XMPP_PLUGIN_NAME, nick));
+    auto pres = stanza::presence()
+        .to(fmt::format("{}/{}", channel.id, nick))
+        .from(account.jid());
+    account.connection.send(pres.build(account.context).get());
+}
+
+}  // namespace
+
 bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level)
 {
     // SM counter incremented in libstrophe wrapper, not here
@@ -77,47 +109,61 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
         // Skip generic "Unspecified" errors that don't have useful context
         if (error.reason != "Unspecified" || error.description)
         {
-            std::string msg = fmt::format("[!]\t{}{}{}{}{}{}",
-                                          weechat::RuntimePort::default_runtime().xmpp_color("gray").c_str(),
-                                          pres.has_muc ? "MUC " : "",
-                                          error_reason,
-                                          error.description ? " (" : "",
-                                          error.description ? error.description->c_str() : "",
-                                          error.description ? ")" : "");
-            weechat::UiPort::for_buffer(channel->buffer)->printf(msg);
-            if (pres.has_muc && error.reason == "Nickname Conflict"
-                && channel->type == weechat::channel::chat_type::MUC)
+            const bool join_conflict =
+                pres.has_muc && error.reason == "Nickname Conflict"
+                && channel->type == weechat::channel::chat_type::MUC
+                && channel->joining;
+            const bool membership_required =
+                pres.has_muc && error.reason == "Not on Member List";
+            auto ui = weechat::UiPort::for_buffer(channel->buffer);
+
+            // A handled join conflict prints its own, actionable line below.
+            if (!join_conflict)
             {
-                auto ui = weechat::UiPort::for_buffer(channel->buffer);
+                std::string msg = fmt::format("[!]\t{}{}{}{}{}{}",
+                                              weechat::RuntimePort::default_runtime().xmpp_color("gray").c_str(),
+                                              pres.has_muc ? "MUC " : "",
+                                              error_reason,
+                                              error.description ? " (" : "",
+                                              error.description ? error.description->c_str() : "",
+                                              error.description ? ")" : "");
+                ui->printf(msg);
+            }
+
+            if (join_conflict)
+            {
                 const std::string attempted = !pres.from->resource.empty()
                     ? pres.from->resource : std::string(channel->own_nick());
 
                 if (channel->join_conflict_retries == 0 && !attempted.empty())
                 {
-                    // XEP-0045 §7.2.9: the desired nick is already in use,
+                    // XEP-0045 §7.2.8: the desired nick is already in use,
                     // often by our own stale session after a drop or reload.
                     // Retry once with a suffixed nick instead of giving up.
                     channel->join_conflict_retries = 1;
+                    if (channel->revert_nick.empty())
+                        channel->revert_nick = attempted;
                     const std::string retry_nick = attempted + "_";
                     ui->printf_info(fmt::format(
                         "{}: nickname \"{}\" is in use — retrying as \"{}\"",
                         WEECHAT_XMPP_PLUGIN_NAME, attempted, retry_nick));
                     ::xmpp::send_muc_join_presence(
-                        account, fmt::format("{}/{}", channel->id, retry_nick));
+                        account, fmt::format("{}/{}", channel->id, retry_nick),
+                        channel->join_password);
                 }
                 else
                 {
                     channel->join_conflict_retries = 0;
+                    channel->join_password.clear();
+                    channel->revert_nick.clear();
                     ui->printf_error(fmt::format(
                         "{}: nickname is still in use — a previous session may "
                         "still be joined; join with another nick: /join {}/<nick>",
                         WEECHAT_XMPP_PLUGIN_NAME, channel->id));
                 }
             }
-            else if (pres.has_muc
-                && error.reason == "Not on Member List")
+            else if (membership_required)
             {
-                auto ui = weechat::UiPort::for_buffer(channel->buffer);
                 ui->printf_error(fmt::format(
                     "{}: this room may require membership — "
                     "try /mucregister [nick] or /mucregister query",
@@ -203,7 +249,12 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                     {
                         const bool was_joining = channel->joining;
                         channel->joining = false;
-                        channel->join_conflict_retries = 0;
+                        if (was_joining)
+                        {
+                            channel->join_conflict_retries = 0;
+                            channel->join_password.clear();
+                            reclaim_muc_nick(account, *channel);
+                        }
 
                         // MAM catch-up for MUC: fetch messages missed since last
                         // disconnect.  Mirror the same pattern used for PM channels
@@ -521,8 +572,16 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                     else if (user->profile.affiliation.has_value())
                         channel->set_member_offline(pres.from->full, user);
                     else
+                    {
                         channel->remove_member(pres.from->full,
                                                pres.status.value_or(""));
+                        // If the occupant holding our preferred nick left,
+                        // reclaim it now that it is free.
+                        if (channel->type == weechat::channel::chat_type::MUC
+                            && !channel->revert_nick.empty()
+                            && pres.from->resource == channel->revert_nick)
+                            reclaim_muc_nick(account, *channel);
+                    }
                 }
                 else
                 {

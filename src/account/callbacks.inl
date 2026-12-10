@@ -97,6 +97,8 @@ int weechat::account::idle_timer_cb(const void *pointer, void *data, int remaini
                     const auto own = it->second.own_nick();
                     if (!own.empty())
                         nick = std::string(own);
+                    it->second.joining = true;
+                    it->second.join_conflict_retries = 0;
                 }
                 const std::string rejoin_jid = ::xmpp::muc_presence_jid(
                     query.muc_room, {}, nick, account->jid());

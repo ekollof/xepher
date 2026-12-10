@@ -266,8 +266,9 @@ int buffer__close_cb(const void *pointer, void *data,
             {
                 case weechat::channel::chat_type::MUC:
                 {
-                    // Send unavailable presence to leave MUC
-                    std::string_view nick = ptr_account->nickname();
+                    // Send unavailable presence to leave MUC under the nick we
+                    // are actually using (a conflict retry may have suffixed it).
+                    std::string_view nick = ptr_channel->own_nick();
                     std::string to_jid;
                     if (!nick.empty())
                     {

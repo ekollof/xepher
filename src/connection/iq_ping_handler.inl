@@ -102,8 +102,17 @@ bool weechat::connection::handle_ping_iq_event(xmpp_stanza_t *stanza, std::strin
             ui->printf_error(fmt::format(
                 "MUC self-ping FAILED: no longer in {} — rejoining", room_jid));
             {
+                std::string nick{account.nickname()};
+                if (auto ch_it = account.channels.find(room_jid);
+                    ch_it != account.channels.end())
+                {
+                    if (auto own = ch_it->second.own_nick(); !own.empty())
+                        nick = std::string(own);
+                    ch_it->second.joining = true;
+                    ch_it->second.join_conflict_retries = 0;
+                }
                 const std::string rejoin_jid = ::xmpp::muc_presence_jid(
-                    room_jid, {}, account.nickname(), account.jid());
+                    room_jid, {}, nick, account.jid());
                 ::xmpp::send_muc_join_presence(account, rejoin_jid);
             }
             break;

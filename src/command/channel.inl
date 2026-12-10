@@ -104,6 +104,8 @@ int command__enter([[maybe_unused]] const void *pointer,
             // Treat as a fresh join so smart-filter/MAM paths refresh occupancy.
             ptr_channel->joining = true;
             ptr_channel->join_conflict_retries = 0;
+            ptr_channel->join_password = room_password;
+            ptr_channel->revert_nick.clear();
             xmpp::send_muc_join_presence(*ptr_account, pres_jid, room_password);
 
             // The optional trailing positional arg is the first message to
@@ -127,7 +129,7 @@ int command__enter([[maybe_unused]] const void *pointer,
     else if (ptr_channel)
     {
         const std::string &buffer_jid = ptr_channel->id;
-        std::string_view nick = ptr_account->nickname();
+        std::string_view nick = ptr_channel->own_nick();
         ::jid bjid(nullptr, buffer_jid.c_str());
         std::string pres_jid_s = fmt::format("{}@{}/{}", bjid.local, bjid.domain,
                                               nick.empty() ? "" : nick.data());
@@ -145,6 +147,8 @@ int command__enter([[maybe_unused]] const void *pointer,
 
         ptr_channel->joining = true;
         ptr_channel->join_conflict_retries = 0;
+        ptr_channel->join_password = room_password;
+        ptr_channel->revert_nick.clear();
         xmpp::send_muc_join_presence(*ptr_account, pres_jid, room_password);
     }
 

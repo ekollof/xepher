@@ -251,9 +251,17 @@ namespace weechat
         // (between receiving status 110 and the first non-presence stanza / explicit reset)
         bool joining = false;
 
-        // XEP-0045 §7.2.9: count automatic join retries after a nickname conflict
-        // so a stale session holding the nick cannot loop us forever.
+        // XEP-0045 §7.2.8: count automatic join retries after a nickname
+        // conflict while joining, so a stale session cannot loop us forever.
         unsigned join_conflict_retries = 0;
+
+        // Password from the last manual /join, reused by the conflict retry
+        // (kept in memory only; cleared once the join completes).
+        std::string join_password;
+
+        // Original nick to return to once the conflicting occupant leaves
+        // (set only when a conflict retry made us join under a suffix).
+        std::string revert_nick;
 
         // XEP-0085: JIDs that have sent us at least one chat state notification,
         // meaning they support the protocol and we may send states back to them.
