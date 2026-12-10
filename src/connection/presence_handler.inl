@@ -26,7 +26,7 @@ void reclaim_muc_nick(weechat::account &account, weechat::channel &channel)
 
     const std::string nick = channel.revert_nick;
     channel.revert_nick.clear();  // single attempt; a conflict here is reported
-    channel.pending_nick = nick;  // so the error names the requested nick
+    channel.probe_nick = nick;  // so the error names the probed nick
     if (channel.buffer)
         weechat::UiPort::for_buffer(channel.buffer)->printf_info(fmt::format(
             "{}: nickname \"{}\" is free again — switching back",
@@ -108,6 +108,23 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
     // - We receive a message from them
     // This allows roster contacts to appear in account nicklist instead of creating buffers
 
+    // Error presences without an <error/> child carry no reason to act on,
+    // but must still release a stuck join below.
+    if (pres.type && *pres.type == "error" && channel && !pres.error)
+    {
+        if (channel->type == weechat::channel::chat_type::MUC && channel->joining)
+        {
+            channel->joining = false;
+            channel->join_conflict_retries = 0;
+            channel->join_password.clear();
+            channel->rejoin_suppress_catchup = false;
+        }
+        weechat::UiPort::for_buffer(account.buffer)->printf_network(
+            fmt::format("[DEBUG] Received error presence without payload from {} (presence)",
+                        pres.from->full.c_str()));
+        return 1;
+    }
+
     if (pres.type && *pres.type == "error" && channel && pres.error)
     {
         const auto &error = *pres.error;
@@ -181,15 +198,26 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
             }
             else if (nick_conflict)
             {
-                // Refused /nick, or a reclaim that lost the race. The
+                // Refused /nick, or a reclaim probe that lost the race. The
                 // error's from is the old nick (XEP-0045 Example 52), so
-                // name the nick that was actually requested.
-                const std::string attempted = !channel->pending_nick.empty()
-                    ? channel->pending_nick
-                    : (!pres.from->resource.empty()
-                        ? pres.from->resource : std::string(channel->own_nick()));
+                // name the nick that was actually requested: the probe
+                // first (it predates any /nick issued after it), then the
+                // tracked /nick, then the from as a last resort.
+                std::string attempted;
+                if (!channel->probe_nick.empty())
+                {
+                    attempted = channel->probe_nick;
+                    channel->probe_nick.clear();
+                }
+                else if (!channel->pending_nick.empty())
+                {
+                    attempted = channel->pending_nick;
+                    channel->pending_nick.clear();
+                }
+                else
+                    attempted = !pres.from->resource.empty()
+                        ? pres.from->resource : std::string(channel->own_nick());
                 const std::string current{channel->own_nick()};
-                channel->pending_nick.clear();
                 ui->printf_error(fmt::format(
                     "{}: nickname \"{}\" is already in use in this room — "
                     "staying as \"{}\"",
@@ -201,6 +229,14 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                     "{}: this room may require membership — "
                     "try /mucregister [nick] or /mucregister query",
                     WEECHAT_XMPP_PLUGIN_NAME));
+                channel->pending_nick.clear();
+            }
+            else
+            {
+                // Any other refusal (not-acceptable, forbidden, …) answers
+                // an outstanding nick request, if any: drop it like the
+                // conflict path does rather than leaving it stale.
+                channel->pending_nick.clear();
             }
         }
         else
@@ -211,9 +247,10 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
         }
 
         // Any failed join attempt (password required, banned, max users, a
-        // second conflict, an undescribed error, …) must not leave us stuck
-        // in the joining state: self-ping skips rooms while it is set. A
-        // conflict retry keeps joining until its own result arrives.
+        // second conflict, an undescribed or payload-less error, …) must not
+        // leave us stuck in the joining state: self-ping skips rooms while
+        // it is set. A conflict retry keeps joining until its own result
+        // arrives.
         if (was_joining && !join_retry_sent)
         {
             channel->joining = false;
@@ -773,6 +810,7 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
             {
                 channel->revert_nick.clear();
                 channel->pending_nick.clear();
+                channel->probe_nick.clear();
             }
             else
                 reclaim_muc_nick(account, *channel);

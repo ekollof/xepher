@@ -269,6 +269,12 @@ namespace weechat
         // to recognise our own nick change when a server omits 110 on it.
         std::string pending_nick;
 
+        // Nick a conflict-reclaim probe is currently testing, if any.
+        // Tracked separately from pending_nick so a /nick issued after the
+        // probe (or an old unanswered /nick before it) cannot make a later
+        // conflict name the wrong request. First answer wins by FIFO.
+        std::string probe_nick;
+
         // Self-ping rejoins only restore presence: skip the full first-join
         // history replay and disco/affiliation queries on their status 110.
         bool rejoin_suppress_catchup = false;
