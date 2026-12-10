@@ -10,20 +10,33 @@
 #include "plugin.hh"
 #include "weechat/runtime_port.hh"
 #include "xmpp/message_correct.hh"
+#include "xmpp/message_fasten.hh"
 #include "xmpp/node.hh"
 
 namespace xmpp {
 
 std::optional<MessageRetraction> parse_message_retraction(StanzaView msg)
 {
-    const StanzaView retract = msg.child("retract", k_message_retract_ns);
-    if (!retract.valid())
+    std::string target_id;
+    if (const StanzaView retract = msg.child("retract", k_message_retract_ns);
+        retract.valid())
+    {
+        if (retract.child("moderated", k_message_moderate_ns).valid())
+            return std::nullopt;
+        target_id = retract.attr_string("id");
+    }
+    else if (auto fastened = parse_fastened_payload(msg);
+             fastened && fastened->payload.name() == "retract"
+             && fastened->payload.xmlns().value_or("") == k_message_retract_ns)
+    {
+        // XEP-0422 fastened form: target comes from <apply-to id>.
+        target_id = fastened->target_id;
+        if (target_id.empty())
+            target_id = fastened->payload.attr_string("id");
+    }
+    else
         return std::nullopt;
 
-    if (retract.child("moderated", k_message_moderate_ns).valid())
-        return std::nullopt;
-
-    const std::string target_id = retract.attr_string("id");
     if (target_id.empty())
         return std::nullopt;
 
@@ -35,25 +48,41 @@ std::optional<MessageRetraction> parse_message_retraction(StanzaView msg)
 std::optional<ModeratedRetraction> parse_moderated_retraction(StanzaView msg)
 {
     const StanzaView retract = msg.child("retract", k_message_retract_ns);
-    if (!retract.valid())
-        return std::nullopt;
+    if (retract.valid())
+    {
+        const StanzaView moderated = retract.child("moderated", k_message_moderate_ns);
+        if (!moderated.valid())
+            return std::nullopt;
 
-    const StanzaView moderated = retract.child("moderated", k_message_moderate_ns);
-    if (!moderated.valid())
-        return std::nullopt;
+        const std::string target_id = retract.attr_string("id");
+        if (target_id.empty())
+            return std::nullopt;
 
-    const std::string target_id = retract.attr_string("id");
-    if (target_id.empty())
-        return std::nullopt;
+        ModeratedRetraction moderation;
+        moderation.target_id = target_id;
 
-    ModeratedRetraction moderation;
-    moderation.target_id = target_id;
+        const std::string reason = moderated.child("reason").text();
+        if (!reason.empty())
+            moderation.reason = reason;
 
-    const std::string reason = moderated.child("reason").text();
-    if (!reason.empty())
-        moderation.reason = reason;
+        return moderation;
+    }
 
-    return moderation;
+    // XEP-0422/0425 direct form: <moderate> fastened via <apply-to>
+    // (client-to-client, before any server transform to <retract>).
+    if (auto fastened = parse_fastened_payload(msg);
+        fastened && fastened->payload.name() == "moderate"
+        && fastened->payload.xmlns().value_or("") == k_message_moderate_ns
+        && !fastened->target_id.empty())
+    {
+        ModeratedRetraction moderation;
+        moderation.target_id = fastened->target_id;
+        const std::string reason = fastened->payload.child("reason").text();
+        if (!reason.empty())
+            moderation.reason = reason;
+        return moderation;
+    }
+    return std::nullopt;
 }
 
 bool should_accept_moderation_from_sender(

@@ -13,17 +13,32 @@
 
 #include "plugin.hh"
 #include "weechat/runtime_port.hh"
+#include "xmpp/message_fasten.hh"
 #include "xmpp/message_fallback.hh"
 
 namespace xmpp {
 
 std::optional<MessageReactions> parse_message_reactions(StanzaView msg)
 {
-    const StanzaView reactions = msg.child("reactions", k_reactions_ns);
-    if (!reactions.valid())
+    StanzaView reactions = msg.child("reactions", k_reactions_ns);
+    std::string target_id;
+    if (reactions.valid())
+    {
+        target_id = reactions.attr_string("id");
+    }
+    else if (auto fastened = parse_fastened_payload(msg);
+             fastened && fastened->payload.name() == "reactions"
+             && fastened->payload.xmlns().value_or("") == k_reactions_ns)
+    {
+        // XEP-0422 fastened form: target comes from <apply-to id>.
+        reactions = fastened->payload;
+        target_id = fastened->target_id;
+        if (target_id.empty())
+            target_id = reactions.attr_string("id");
+    }
+    else
         return std::nullopt;
 
-    const std::string target_id = reactions.attr_string("id");
     if (target_id.empty())
         return std::nullopt;
 

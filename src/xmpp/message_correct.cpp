@@ -6,22 +6,39 @@
 
 #include <fmt/core.h>
 
+#include "xmpp/message_fasten.hh"
 #include "xmpp/node.hh"
 
 namespace xmpp {
 
 bool stanza_has_message_correction(StanzaView msg)
 {
-    return msg.child("replace", k_message_correct_ns).valid();
+    return msg.child("replace", k_message_correct_ns).valid()
+        || (parse_fastened_payload(msg).has_value()
+            && parse_fastened_payload(msg)->payload.name() == "replace");
 }
 
 std::optional<MessageCorrection> parse_message_correction(StanzaView msg)
 {
-    const StanzaView replace = msg.child("replace", k_message_correct_ns);
-    if (!replace.valid())
+    StanzaView replace = msg.child("replace", k_message_correct_ns);
+    std::string target_id;
+    if (replace.valid())
+    {
+        target_id = replace.attr_string("id");
+    }
+    else if (auto fastened = parse_fastened_payload(msg);
+             fastened && fastened->payload.name() == "replace"
+             && fastened->payload.xmlns().value_or("") == k_message_correct_ns)
+    {
+        // XEP-0422 fastened form: target comes from <apply-to id>.
+        replace = fastened->payload;
+        target_id = fastened->target_id;
+        if (target_id.empty())
+            target_id = replace.attr_string("id");
+    }
+    else
         return std::nullopt;
 
-    const std::string target_id = replace.attr_string("id");
     if (target_id.empty())
         return std::nullopt;
 

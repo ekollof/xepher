@@ -15,7 +15,6 @@
 //   • jid::jid, jid::is_bare              → src/xmpp/node.cpp
 //   • weechat::consistent_color            → src/color.cpp
 //   • weechat::angle_to_weechat_color      → src/color.cpp
-
 #include <doctest/doctest.h>
 #include <cstdlib>
 #include <pwd.h>
@@ -60,6 +59,7 @@
 #include "xmpp/message_fallback.hh"
 #include "xmpp/message_line_tag.hh"
 #include "xmpp/message_correct.hh"
+#include "xmpp/message_fasten.hh"
 #include "xmpp/message_retract.hh"
 #include "xmpp/message_reactions.hh"
 #include "xmpp/message_reply.hh"
@@ -4584,6 +4584,57 @@ TEST_CASE("vcard4 fields parse and build round-trip")
     CHECK(xml.contains("<mediatype>image/png</mediatype>"));
     CHECK(xml.contains("<data>aGVsbG8=</data>"));
     CHECK(xml.contains("<bday><date>1852-05-04</date></bday>"));
+}
+
+TEST_CASE("fastened retract, correction, reactions, and moderation parse")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    auto parse = [&](const char *xml) {
+        xmpp_stanza_t *stanza = xmpp_stanza_new_from_string(env.ctx, xml);
+        REQUIRE(stanza != nullptr);
+        return stanza;
+    };
+
+    xmpp_stanza_t *retract_msg = parse(
+        "<message><apply-to xmlns='urn:xmpp:fasten:0' id='m1'>"
+        "<retract xmlns='urn:xmpp:message-retract:1'/></apply-to></message>");
+    auto retraction = xmpp::parse_message_retraction(xmpp::StanzaView(retract_msg));
+    REQUIRE(retraction.has_value());
+    CHECK(retraction->target_id == "m1");
+    xmpp_stanza_release(retract_msg);
+
+    xmpp_stanza_t *correct_msg = parse(
+        "<message><apply-to xmlns='urn:xmpp:fasten:0' id='m2'>"
+        "<replace xmlns='urn:xmpp:message-correct:0'/></apply-to></message>");
+    auto correction = xmpp::parse_message_correction(xmpp::StanzaView(correct_msg));
+    REQUIRE(correction.has_value());
+    CHECK(correction->target_id == "m2");
+    CHECK(xmpp::stanza_has_message_correction(xmpp::StanzaView(correct_msg)));
+    xmpp_stanza_release(correct_msg);
+
+    xmpp_stanza_t *react_msg = parse(
+        "<message><apply-to xmlns='urn:xmpp:fasten:0' id='m3'>"
+        "<reactions xmlns='urn:xmpp:reactions:0'>"
+        "<reaction>🔥</reaction></reactions></apply-to></message>");
+    auto reactions = xmpp::parse_message_reactions(xmpp::StanzaView(react_msg));
+    REQUIRE(reactions.has_value());
+    CHECK(reactions->target_id == "m3");
+    CHECK(reactions->emojis.contains("🔥"));
+    xmpp_stanza_release(react_msg);
+
+    xmpp_stanza_t *mod_msg = parse(
+        "<message from='room@conf.example'>"
+        "<apply-to xmlns='urn:xmpp:fasten:0' id='m4'>"
+        "<moderate xmlns='urn:xmpp:message-moderate:1'>"
+        "<reason>spam</reason></moderate></apply-to></message>");
+    auto moderation = xmpp::parse_moderated_retraction(xmpp::StanzaView(mod_msg));
+    REQUIRE(moderation.has_value());
+    CHECK(moderation->target_id == "m4");
+    REQUIRE(moderation->reason.has_value());
+    CHECK(*moderation->reason == "spam");
+    xmpp_stanza_release(mod_msg);
 }
 
 TEST_CASE("parse_data_form captures media challenge")
