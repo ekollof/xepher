@@ -692,6 +692,10 @@ int command__muc_nick(const void *pointer, void *data,
 
     const char *new_nick = argv[1];
 
+    /* Track the requested nick: the conflict error's from is the old nick
+     * (XEP-0045 Example 52), and a server may omit 110 on the self 303. */
+    ptr_channel->pending_nick = new_nick;
+
     /* Send presence to room@muc/newnick — the server will respond with
      * a presence from room@muc/newnick that updates our local nick. */
     ::jid ch_jid(nullptr, ptr_channel->id);

@@ -8,7 +8,9 @@ void reclaim_muc_nick(weechat::account &account, weechat::channel &channel)
     if (channel.type != weechat::channel::chat_type::MUC
         || channel.revert_nick.empty() || channel.joining)
         return;
-    if (channel.own_nick() == channel.revert_nick)
+    if (channel.own_nick().size() == channel.revert_nick.size()
+        && weechat_strcasecmp(std::string(channel.own_nick()).c_str(),
+                             channel.revert_nick.c_str()) == 0)
     {
         channel.revert_nick.clear();
         return;
@@ -24,6 +26,7 @@ void reclaim_muc_nick(weechat::account &account, weechat::channel &channel)
 
     const std::string nick = channel.revert_nick;
     channel.revert_nick.clear();  // single attempt; a conflict here is reported
+    channel.pending_nick = nick;  // so the error names the requested nick
     if (channel.buffer)
         weechat::UiPort::for_buffer(channel.buffer)->printf_info(fmt::format(
             "{}: nickname \"{}\" is free again — switching back",
@@ -111,12 +114,17 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
         const char *error_reason = error.reason.c_str();
         const char *from_str = pres.from->full.c_str();
 
+        const bool muc_channel =
+            channel->type == weechat::channel::chat_type::MUC;
+        // Any error answered to a room we are joining ends the join attempt:
+        // a stale `joining` makes self-ping skip the room forever.
+        const bool was_joining = muc_channel && channel->joining;
+        bool join_retry_sent = false;
+
         // Only log if the error has meaningful information
         // Skip generic "Unspecified" errors that don't have useful context
         if (error.reason != "Unspecified" || error.description)
         {
-            const bool muc_channel =
-                channel->type == weechat::channel::chat_type::MUC;
             const bool nick_conflict =
                 pres.has_muc && muc_channel
                 && error.reason == "Nickname Conflict";
@@ -138,7 +146,6 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                 ui->printf(msg);
             }
 
-            bool join_retry_sent = false;
             if (join_conflict)
             {
                 const std::string attempted = !pres.from->resource.empty()
@@ -174,10 +181,15 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
             }
             else if (nick_conflict)
             {
-                // Refused /nick or a reclaim that lost the race for the nick.
-                const std::string attempted = !pres.from->resource.empty()
-                    ? pres.from->resource : std::string(channel->own_nick());
+                // Refused /nick, or a reclaim that lost the race. The
+                // error's from is the old nick (XEP-0045 Example 52), so
+                // name the nick that was actually requested.
+                const std::string attempted = !channel->pending_nick.empty()
+                    ? channel->pending_nick
+                    : (!pres.from->resource.empty()
+                        ? pres.from->resource : std::string(channel->own_nick()));
                 const std::string current{channel->own_nick()};
+                channel->pending_nick.clear();
                 ui->printf_error(fmt::format(
                     "{}: nickname \"{}\" is already in use in this room — "
                     "staying as \"{}\"",
@@ -190,24 +202,24 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                     "try /mucregister [nick] or /mucregister query",
                     WEECHAT_XMPP_PLUGIN_NAME));
             }
-
-            // Any other failed join (password required, banned, max users, a
-            // second conflict, …) must not leave us stuck in the joining
-            // state: self-ping skips rooms while it is set.
-            if (pres.has_muc && muc_channel && channel->joining
-                && !join_retry_sent)
-            {
-                channel->joining = false;
-                channel->join_conflict_retries = 0;
-                channel->join_password.clear();
-                channel->rejoin_suppress_catchup = false;
-            }
         }
         else
         {
             // Debug: log unspecified errors with JID
             weechat::UiPort::for_buffer(account.buffer)->printf_network(
                 fmt::format("[DEBUG] Received unspecified error from {} (presence)", from_str));
+        }
+
+        // Any failed join attempt (password required, banned, max users, a
+        // second conflict, an undescribed error, …) must not leave us stuck
+        // in the joining state: self-ping skips rooms while it is set. A
+        // conflict retry keeps joining until its own result arrives.
+        if (was_joining && !join_retry_sent)
+        {
+            channel->joining = false;
+            channel->join_conflict_retries = 0;
+            channel->join_password.clear();
+            channel->rejoin_suppress_catchup = false;
         }
         return 1;
     }
@@ -219,6 +231,7 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
         bool is_new_room = false;
         bool is_server_nick = false;
         bool presence_is_self = false;
+        bool saw_removal_status = false;
         std::string self_real_jid_storage;
         for (int status : x.statuses)
         {
@@ -320,24 +333,32 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                                 account.mam_cache_load_messages(channel->id, channel->buffer);
 
                             // Quiet rejoin: we were in the room, so only ask for
-                            // messages since the last fetch. Real joins always do
-                            // the full configured history fetch.
-                            if (quiet_rejoin && channel->last_mam_fetch > 0)
-                                start = channel->last_mam_fetch;
-                            else if (channel->last_mam_fetch > 0 &&
-                                (now - channel->last_mam_fetch) < 300 &&
-                                !was_joining)
-                                start = channel->last_mam_fetch;
-                            else {
-                                time_t fetch_days = weechat::config::instance
-                                    ? static_cast<time_t>(weechat::config::instance->look.mam_fetch_days.integer())
-                                    : 3;
-                                start = now - (fetch_days * 86400);
+                            // messages since the last fetch. With no known
+                            // fetch point there is nothing targeted to ask
+                            // for — skip rather than replaying the full
+                            // window. Real joins always do the full
+                            // configured history fetch.
+                            const bool skip_fetch = quiet_rejoin
+                                && channel->last_mam_fetch <= 0;
+                            if (!skip_fetch)
+                            {
+                                if (quiet_rejoin && channel->last_mam_fetch > 0)
+                                    start = channel->last_mam_fetch;
+                                else if (channel->last_mam_fetch > 0 &&
+                                    (now - channel->last_mam_fetch) < 300 &&
+                                    !was_joining)
+                                    start = channel->last_mam_fetch;
+                                else {
+                                    time_t fetch_days = weechat::config::instance
+                                        ? static_cast<time_t>(weechat::config::instance->look.mam_fetch_days.integer())
+                                        : 3;
+                                    start = now - (fetch_days * 86400);
+                                }
                             }
 
                             time_t end = now;
                             std::string mam_uuid = stanza::uuid(account.context);
-                            if (!mam_uuid.empty())
+                            if (!mam_uuid.empty() && !skip_fetch)
                                 channel->fetch_mam(mam_uuid.c_str(), &start, &end, nullptr);
                         }
 
@@ -475,6 +496,7 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                     is_server_nick = true;
                     break;
                 case 301: // : [presence | Removal from room]: Inform user that he or she has been banned from the room
+                    saw_removal_status = true;
                     if (channel)
                     {
                         std::string msg = fmt::format("[!]\t{}Banned from Room", weechat::RuntimePort::default_runtime().xmpp_color("gray").c_str());
@@ -486,6 +508,7 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                     is_nick_change = true;
                     break;
                 case 307: // : [presence | Removal from room]: Inform user that he or she has been kicked from the room
+                    saw_removal_status = true;
                     if (channel)
                     {
                         std::string msg = fmt::format("[!]\t{}Kicked from room", weechat::RuntimePort::default_runtime().xmpp_color("gray").c_str());
@@ -494,6 +517,7 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                     }
                     break;
                 case 321: // : [presence | Removal from room]: Inform user that he or she is being removed from the room because of an affiliation change
+                    saw_removal_status = true;
                     if (channel)
                     {
                         std::string msg = fmt::format("[!]\t{}Room Affiliation changed, kicked", weechat::RuntimePort::default_runtime().xmpp_color("gray").c_str());
@@ -502,6 +526,7 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                     }
                     break;
                 case 322: // : [presence | Removal from room]: Inform user that he or she is being removed from the room because the room has been changed to members-only and the user is not a member
+                    saw_removal_status = true;
                     if (channel)
                     {
                         std::string msg = fmt::format("[!]\t{}Room now members-only, kicked", weechat::RuntimePort::default_runtime().xmpp_color("gray").c_str());
@@ -510,6 +535,7 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                     }
                     break;
                 case 332: // : [presence | Removal from room]: Inform user that he or she is being removed from the room because of a system shutdown
+                    saw_removal_status = true;
                     if (channel)
                     {
                         std::string msg = fmt::format("[!]\t{}Room Shutdown", weechat::RuntimePort::default_runtime().xmpp_color("gray").c_str());
@@ -600,7 +626,20 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                         channel->finish_nick_change(pres.from->full, new_nick);
                         // Self nick change: keep account default nick in sync so
                         // subsequent joins (and /nick with no args) show the new nick.
-                        if (presence_is_self && !new_nick.empty())
+                        // A server may omit 110 on the self 303; match the
+                        // change against the nick we requested as a fallback so
+                        // a pending revert cannot later undo a nick we chose.
+                        const bool self_change = presence_is_self
+                            || (!new_nick.empty()
+                                && !channel->pending_nick.empty()
+                                && weechat_strcasecmp(new_nick.c_str(),
+                                    channel->pending_nick.c_str()) == 0
+                                && !pres.from->resource.empty()
+                                && channel->own_nick().size() == pres.from->resource.size()
+                                && weechat_strcasecmp(
+                                    std::string(channel->own_nick()).c_str(),
+                                    pres.from->resource.c_str()) == 0);
+                        if (self_change && !new_nick.empty())
                         {
                             account.nickname(new_nick);
                             if (channel)
@@ -610,6 +649,7 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                                 // pending conflict-retry revert.
                                 channel->revert_nick.clear();
                             }
+                            channel->pending_nick.clear();
                         }
                         // user pointer may be invalidated by finish_nick_change
                         user = nullptr;
@@ -724,9 +764,19 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
 
         // The preferred nick may have just become free (occupant left, timed
         // out, or changed nick); reclaim it if so. Runs after both the
-        // set_member_offline and remove_member paths.
+        // set_member_offline and remove_member paths. Skipped when we were
+        // just removed ourselves (kick/ban/…): firing there would waste the
+        // single reclaim attempt while we are already out of the room.
         if (channel)
-            reclaim_muc_nick(account, *channel);
+        {
+            if (presence_is_self && saw_removal_status)
+            {
+                channel->revert_nick.clear();
+                channel->pending_nick.clear();
+            }
+            else
+                reclaim_muc_nick(account, *channel);
+        }
     }
     else
     {

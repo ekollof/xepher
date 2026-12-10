@@ -263,6 +263,12 @@ namespace weechat
         // (set only when a conflict retry made us join under a suffix).
         std::string revert_nick;
 
+        // Nick most recently requested via /nick or a conflict-reclaim probe.
+        // Error and 303 handling use it to name the attempted nick (the
+        // error stanza's from is the old nick per XEP-0045 Example 52) and
+        // to recognise our own nick change when a server omits 110 on it.
+        std::string pending_nick;
+
         // Self-ping rejoins only restore presence: skip the full first-join
         // history replay and disco/affiliation queries on their status 110.
         bool rejoin_suppress_catchup = false;
