@@ -881,6 +881,39 @@ bool weechat::connection::handle_disco_info_iq_event(xmpp_stanza_t *stanza)
         return true;
     }
 
+    // XEP-0045 §7.12: reserved-nickname discovery completion. Runs for
+    // both result (identity name = reserved nick) and error (fallback join).
+    if (id)
+    {
+        if (auto rn_it = account.reserved_nick_queries.find(id);
+            rn_it != account.reserved_nick_queries.end())
+        {
+            auto pending = rn_it->second;
+            account.reserved_nick_queries.erase(rn_it);
+            std::string discovered;
+            if (type && weechat_strcasecmp(type, "result") == 0)
+            {
+                const ::xmpp::StanzaView rn_query =
+                    view.child("query", "http://jabber.org/protocol/disco#info");
+                discovered = ::xmpp::reserved_nick_from_disco(rn_query);
+            }
+            const std::string pres_jid = ::xmpp::muc_presence_jid(
+                pending.room_jid, discovered, account.nickname(), account.jid());
+            auto *joined = ::xmpp::join_muc_room(
+                account, pending.room_jid, pres_jid, pending.password);
+            if (joined && !pending.first_text.empty())
+                joined->send_message(pending.room_jid, pending.first_text);
+            if (!pending.no_switch && joined && joined->buffer)
+            {
+                const int num = weechat::BufferPort::default_port_ref()
+                    .get_integer(joined->buffer, "number");
+                weechat_command(account.buffer,
+                    fmt::format("/buffer {}", num).c_str());
+            }
+            return true;
+        }
+    }
+
     const ::xmpp::StanzaView query = view.child("query", "http://jabber.org/protocol/disco#info");
     if (!query.valid() || !type)
         return false;

@@ -30,6 +30,7 @@
 #include "xmpp/iq_pubsub_feed.hh"
 #include "xmpp/iq_disco.hh"
 #include "xmpp/iq_caps.hh"
+#include "xmpp/muc_join.hh"
 #include "weechat/ui_port.hh"
 #include "ui/form_editor.hh"
 

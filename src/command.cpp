@@ -755,6 +755,15 @@ void command__init()
         weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /voice");
 
     hook = weechat_hook_command(
+        "voice-request",
+        N_("request voice in a moderated MUC room (XEP-0045 §7.13)"),
+        N_(""),
+        N_("Sends a muc#request form asking a moderator to grant you participant role."),
+        nullptr, &command__voice_request, nullptr, nullptr);
+    if (!hook)
+        weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /voice-request");
+
+    hook = weechat_hook_command(
         "devoice",
         N_("revoke voice from a MUC occupant (XEP-0045 §9.6)"),
         N_("<nick> [<reason>]"),

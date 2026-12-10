@@ -4826,3 +4826,39 @@ TEST_CASE("pubsub affiliations builders")
     CHECK(set_xml.contains("<affiliation jid=\"bob@example.org\" affiliation=\"owner\"/>"));
 }
 
+TEST_CASE("reserved nick disco parse and voice request form parse")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    xmpp_stanza_t *disc = xmpp_stanza_new_from_string(
+        env.ctx,
+        "<iq type='result' from='coven@chat.shakespeare.lit' id='getnick1'>"
+        "<query xmlns='http://jabber.org/protocol/disco#info' node='x-roomuser-item'>"
+        "<identity category='conference' name='thirdwitch' type='text'/>"
+        "</query></iq>");
+    REQUIRE(disc != nullptr);
+    const ::xmpp::StanzaView query =
+        ::xmpp::StanzaView(disc).child("query", "http://jabber.org/protocol/disco#info");
+    CHECK(xmpp::reserved_nick_from_disco(query) == "thirdwitch");
+    xmpp_stanza_release(disc);
+
+    xmpp_stanza_t *voice = xmpp_stanza_new_from_string(
+        env.ctx,
+        "<message from='coven@chat.shakespeare.lit' id='approve'>"
+        "<x xmlns='jabber:x:data' type='form'>"
+        "<field var='FORM_TYPE' type='hidden'>"
+        "<value>http://jabber.org/protocol/muc#request</value></field>"
+        "<field var='muc#role' type='list-single'><value>participant</value></field>"
+        "<field var='muc#jid' type='jid-single'><value>hag66@shakespeare.lit/pda</value></field>"
+        "<field var='muc#roomnick' type='text-single'><value>thirdwitch</value></field>"
+        "<field var='muc#request_allow' type='boolean'><value>false</value></field>"
+        "</x></message>");
+    REQUIRE(voice != nullptr);
+    auto req = xmpp::parse_voice_request_form(xmpp::StanzaView(voice));
+    xmpp_stanza_release(voice);
+    REQUIRE(req.has_value());
+    CHECK(req->jid == "hag66@shakespeare.lit/pda");
+    CHECK(req->roomnick == "thirdwitch");
+}
+

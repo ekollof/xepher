@@ -550,6 +550,52 @@ int command__devoice(const void *pointer, void *data,
                                 optional_reason(argc, argv_eol, 2), "Devoiced");
 }
 
+// XEP-0045 §7.13: request voice in a moderated room.
+int command__voice_request(const void *pointer, void *data,
+                           struct t_gui_buffer *buffer, int argc,
+                           char **argv, char **argv_eol)
+{
+    weechat::account *ptr_account = nullptr;
+    weechat::channel *ptr_channel = nullptr;
+
+    (void) pointer;
+    (void) data;
+    (void) argv;
+    (void) argv_eol;
+
+    buffer__get_account_and_channel(buffer, &ptr_account, &ptr_channel);
+    if (!ptr_account)
+        return WEECHAT_RC_ERROR;
+
+    auto ui = weechat::UiPort::for_buffer(buffer);
+    if (!muc_admin_precheck(*ui, ptr_account, ptr_channel, "voice-request"))
+        return WEECHAT_RC_OK;
+    if (argc >= 2)
+    {
+        ui->printf_error(fmt::format(
+            "{}: usage: /voice-request", WEECHAT_XMPP_PLUGIN_NAME));
+        return WEECHAT_RC_OK;
+    }
+
+    auto form = stanza::xep0004::form("submit")
+        .add_hidden("FORM_TYPE", "http://jabber.org/protocol/muc#request");
+    stanza::xep0004::field role_field("muc#role");
+    role_field.type("list-single").value("participant");
+    form.add_field(role_field);
+
+    auto msg = stanza::message()
+        .type("groupchat")
+        .to(ptr_channel->id)
+        .from(ptr_account->jid())
+        .id(stanza::uuid(ptr_account->context));
+    msg.child(form);
+    ptr_account->connection.send(msg.build(ptr_account->context).get());
+
+    ui->printf_network(fmt::format(
+        "Voice requested in {}…", ptr_channel->name));
+    return WEECHAT_RC_OK;
+}
+
 // XEP-0045 §9.5: grant moderator role.
 int command__op(const void *pointer, void *data,
                 struct t_gui_buffer *buffer, int argc,

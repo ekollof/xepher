@@ -710,6 +710,22 @@ bool weechat::connection::message_handler(xmpp_stanza_t *stanza, bool top_level,
                 }
                 return 1;
             }
+
+            // XEP-0045 §8.6: voice approval form relayed by the service.
+            if (auto voice_req = ::xmpp::parse_voice_request_form(payloadless_view))
+            {
+                if (weechat::channel *vr_ch = partner_channel_from_message(inbound))
+                {
+                    if (vr_ch->buffer)
+                    {
+                        weechat::UiPort::for_buffer(vr_ch->buffer)->printf_network(
+                            fmt::format("Voice requested by {} ({}) — /voice {} to grant",
+                                voice_req->roomnick.empty() ? voice_req->jid : voice_req->roomnick,
+                                voice_req->jid, voice_req->roomnick));
+                    }
+                }
+                return 1;
+            }
         }
 
         return 1;

@@ -20,6 +20,10 @@ namespace stanza {
             query() : spec("query") {
                 xmlns<jabber_org::protocol::disco::info>();
             }
+            query(std::string_view node_sv) : spec("query") {
+                xmlns<jabber_org::protocol::disco::info>();
+                if (!node_sv.empty()) attr("node", node_sv);
+            }
         };
 
         struct query_items : virtual public spec {

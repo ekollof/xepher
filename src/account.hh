@@ -376,6 +376,15 @@ namespace weechat
         };
         std::unordered_map<std::string, moved_query_info> moved_queries;  // iq_id -> info
 
+        // XEP-0045 §7.12: pending reserved-nickname discoveries before join
+        struct reserved_nick_query_info {
+            std::string room_jid;
+            std::string password;
+            std::string first_text;
+            bool no_switch = false;
+        };
+        std::unordered_map<std::string, reserved_nick_query_info> reserved_nick_queries;
+
         // XEP-0514: custom emoji learned from received messages, by shortcode
         // name (session-local; re-emitted on send as markup + file-sharing).
         std::unordered_map<std::string, ::xmpp::CustomEmojiRecord> custom_emojis;

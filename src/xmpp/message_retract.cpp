@@ -85,6 +85,37 @@ std::optional<ModeratedRetraction> parse_moderated_retraction(StanzaView msg)
     return std::nullopt;
 }
 
+std::optional<VoiceRequestForm> parse_voice_request_form(StanzaView msg)
+{
+    const StanzaView x = msg.child("x", "jabber:x:data");
+    if (!x.valid())
+        return std::nullopt;
+
+    VoiceRequestForm out;
+    bool is_request_form = false;
+    bool has_allow_field = false;
+    for (const StanzaView field : x)
+    {
+        if (field.name() != "field")
+            continue;
+        const std::string var = field.attr_string("var");
+        const StanzaView value_el = field.child("value");
+        const std::string value = value_el.valid() ? value_el.text() : std::string{};
+        if (var == "FORM_TYPE"
+            && value == "http://jabber.org/protocol/muc#request")
+            is_request_form = true;
+        else if (var == "muc#request_allow")
+            has_allow_field = true;
+        else if (var == "muc#jid")
+            out.jid = value;
+        else if (var == "muc#roomnick")
+            out.roomnick = value;
+    }
+    if (!is_request_form || !has_allow_field)
+        return std::nullopt;
+    return out;
+}
+
 bool should_accept_moderation_from_sender(
     std::string_view from_bare,
     std::string_view channel_id)

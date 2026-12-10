@@ -26,6 +26,15 @@ struct ModeratedRetraction {
     std::optional<std::string> reason;
 };
 
+// XEP-0045 §8.6: voice approval form relayed by the service to moderators.
+struct VoiceRequestForm {
+    std::string jid;
+    std::string roomnick;
+};
+
+[[nodiscard]] XMPP_TEST_EXPORT std::optional<VoiceRequestForm>
+parse_voice_request_form(StanzaView msg);
+
 [[nodiscard]] XMPP_TEST_EXPORT std::optional<MessageRetraction>
 parse_message_retraction(StanzaView msg);
 

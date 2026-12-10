@@ -8,9 +8,11 @@
 #include <string_view>
 
 #include "test_export.hh"
+#include "xmpp/stanza_view.hh"
 
 namespace weechat {
 class account;
+class channel;
 }
 
 namespace xmpp {
@@ -32,5 +34,17 @@ void send_muc_join_presence(weechat::account &account,
 // Call after any reconnect — SM resume and full reconnect both drop MUC
 // occupancy independently of the c2s session. reason is for the network log line.
 void rejoin_open_mucs(weechat::account &account, std::string_view reason);
+
+// Ensure the room channel exists, reset join state, and send join presence.
+// Returns the channel (room buffer may be created but not yet switched to).
+[[nodiscard]] weechat::channel *join_muc_room(weechat::account &account,
+                                              std::string_view room_bare,
+                                              std::string_view pres_jid,
+                                              std::string_view room_password = {});
+
+// XEP-0045 §7.12: reserved nickname from a disco#info result
+// (<identity name='…'>), empty when the room returned none.
+[[nodiscard]] XMPP_TEST_EXPORT std::string
+reserved_nick_from_disco(StanzaView query);
 
 }  // namespace xmpp

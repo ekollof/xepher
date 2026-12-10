@@ -67,6 +67,7 @@ int command__enter([[maybe_unused]] const void *pointer,
             pres_jid = jids[i];
 
             std::string pres_jid_s;
+            bool defer_for_reserved = false;
             if (jid_parsed.resource.empty())
             {
                 // Prefer bookmark nick (XEP-0402) when joining without an explicit resource.
@@ -74,42 +75,41 @@ int command__enter([[maybe_unused]] const void *pointer,
                 if (auto bm_it = ptr_account->bookmarks.find(jid_bare_s);
                     bm_it != ptr_account->bookmarks.end())
                     bookmark_nick = bm_it->second.nick;
-                pres_jid_s = xmpp::muc_presence_jid(
-                    jid_bare_s, bookmark_nick, ptr_account->nickname(),
-                    ptr_account->jid());
-                pres_jid = pres_jid_s.c_str();
+                if (bookmark_nick.empty())
+                    defer_for_reserved = true;  // §7.12 discovery below
+                else
+                    pres_jid_s = xmpp::muc_presence_jid(
+                        jid_bare_s, bookmark_nick, ptr_account->nickname(),
+                        ptr_account->jid());
             }
 
-            if (!ptr_account->channels.contains(jid))
+            std::string first_text;
+            if (pos_arg_offset > 0 && argv_eol[pos_arg_offset])
+                first_text = argv_eol[pos_arg_offset];
+
+            if (defer_for_reserved)
             {
-                auto [it_ch, _ins] = ptr_account->channels.emplace(
-                    std::make_pair(jid, weechat::channel {
-                            *ptr_account, weechat::channel::chat_type::MUC, jid, jid
-                        }));
-                auto& [_, ch] = *it_ch;
-                ptr_channel = &ch;
-                ptr_account->load_pgp_keys();
+                // XEP-0045 §7.12: discover the reserved nickname before
+                // joining; the disco result handler completes the join
+                // (account nick fallback on error/empty result).
+                const std::string qid = stanza::uuid(ptr_account->context);
+                ptr_account->reserved_nick_queries[qid] =
+                    {jid_bare_s, room_password, first_text, no_switch};
+                ptr_account->connection.send(
+                    stanza::iq().type("get").id(qid).from(ptr_account->jid()).to(jid_bare_s)
+                        .xep0030().query(stanza::xep0030::query("x-roomuser-item"))
+                        .build(ptr_account->context).get());
+                continue;
             }
-            else
-            {
-                // Room buffer already open (e.g. after disconnect without close).
-                // buffer__get_* may still point at the account buffer — resolve.
-                ptr_channel = &ptr_account->channels.at(jid);
-            }
+
+            ptr_channel = xmpp::join_muc_room(
+                *ptr_account, jid_bare_s,
+                pres_jid_s.empty() ? std::string_view(pres_jid) : std::string_view(pres_jid_s),
+                room_password);
             if (!ptr_channel) {
                 weechat_string_free_split(jids);
                 return WEECHAT_RC_ERROR;
             }
-
-            // Treat as a fresh join so smart-filter/MAM paths refresh occupancy.
-            ptr_channel->joining = true;
-            ptr_channel->join_conflict_retries = 0;
-            ptr_channel->join_password = room_password;
-            ptr_channel->revert_nick.clear();
-            ptr_channel->pending_nick.clear();
-            ptr_channel->probe_nick.clear();
-            ptr_channel->rejoin_suppress_catchup = false;
-            xmpp::send_muc_join_presence(*ptr_account, pres_jid, room_password);
 
             // The optional trailing positional arg is the first message to
             // send upon entering the room.

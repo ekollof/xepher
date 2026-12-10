@@ -79,4 +79,38 @@ void rejoin_open_mucs(weechat::account &account, const std::string_view reason)
     }
 }
 
+weechat::channel *join_muc_room(weechat::account &account,
+                                std::string_view room_bare,
+                                std::string_view pres_jid,
+                                std::string_view room_password)
+{
+    const std::string room(room_bare);
+    auto [it_ch, inserted] = account.channels.try_emplace(
+        room, account, weechat::channel::chat_type::MUC, room, room);
+    auto &ch = it_ch->second;
+    if (inserted)
+        account.load_pgp_keys();
+
+    // Treat as a fresh join so smart-filter/MAM paths refresh occupancy.
+    ch.joining = true;
+    ch.join_conflict_retries = 0;
+    ch.join_password = std::string(room_password);
+    ch.revert_nick.clear();
+    ch.pending_nick.clear();
+    ch.probe_nick.clear();
+    ch.rejoin_suppress_catchup = false;
+    send_muc_join_presence(account, pres_jid, room_password);
+    return &ch;
+}
+
+std::string reserved_nick_from_disco(StanzaView query)
+{
+    if (!query.valid())
+        return {};
+    const StanzaView identity = query.child("identity");
+    if (!identity.valid())
+        return {};
+    return identity.attr_string("name");
+}
+
 }  // namespace xmpp
