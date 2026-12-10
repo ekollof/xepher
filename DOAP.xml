@@ -850,9 +850,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0433.html' />
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.1.0</xmpp:version>
-        <xmpp:note xml:lang='en'>Extended Channel Search (Searcher role) - /list command queries any XEP-0433-capable search service (default: search.jabber.network) and displays results with name, address, user count and description; advertises urn:xmpp:channel-search:0:search in disco#info</xmpp:note>
+        <xmpp:note xml:lang='en'>Extended Channel Search (Searcher role) - /list requests the search form (§4.2.1), then submits keywords by preserving the returned form's fields and defaults while overriding q plus the sinname/sindescription/sinaddress booleans (types pinned to xep-0045 when absent from the defaults; empty forms fall back to synthesized standard fields); results display name, address, user count and description in a picker; advertises urn:xmpp:channel-search:0:search in disco#info. The Search Service (responder) role is server-side and not applicable to a client.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
