@@ -4586,3 +4586,27 @@ TEST_CASE("vcard4 fields parse and build round-trip")
     CHECK(xml.contains("<bday><date>1852-05-04</date></bday>"));
 }
 
+TEST_CASE("parse_data_form captures media challenge")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    xmpp_stanza_t *x = xmpp_stanza_new_from_string(
+        env.ctx,
+        "<x xmlns='jabber:x:data' type='form'>"
+        "<field type='text-single' var='captcha'>"
+        "<label>Enter the code shown</label>"
+        "<media xmlns='urn:xmpp:media-element:0'>"
+        "<uri>https://example.org/captcha.png?id=7</uri>"
+        "<desc>Type the characters in the image</desc>"
+        "</media></field></x>");
+    REQUIRE(x != nullptr);
+
+    auto form = xmpp::parse_data_form(xmpp::StanzaView(x));
+    xmpp_stanza_release(x);
+    REQUIRE(form.has_value());
+    REQUIRE(form->fields.size() == 1);
+    CHECK(form->fields[0].media_uri == "https://example.org/captcha.png?id=7");
+    CHECK(form->fields[0].media_desc == "Type the characters in the image");
+}
+

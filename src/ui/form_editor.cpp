@@ -14,7 +14,10 @@
 #include <fmt/ranges.h>
 #include <weechat/weechat-plugin.h>
 #include "xmpp/iq_adhoc.hh"
+#include "account.hh"
+#include "config.hh"
 #include "weechat/buffer_port.hh"
+#include "weechat/icat_preview.hh"
 #include "weechat/ui_port.hh"
 
 namespace weechat::ui {
@@ -28,6 +31,21 @@ auto number(std::string_view input) -> std::expected<std::size_t, std::string>
     if (ec != std::errc{} || end != input.data() + input.size() || result == 0)
         return std::unexpected("Enter a positive field or option number");
     return result;
+}
+
+std::string media_mime_from_uri(std::string_view uri)
+{
+    const auto path = uri.substr(0, uri.find('?'));
+    std::string tail(path.substr(path.size() > 5 ? path.size() - 5 : 0));
+    std::ranges::transform(tail, tail.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (tail.ends_with(".jpg") || tail.ends_with("jpeg"))
+        return "image/jpeg";
+    if (tail.ends_with(".gif"))
+        return "image/gif";
+    if (tail.ends_with(".webp"))
+        return "image/webp";
+    return "image/png";  // challenge images are overwhelmingly PNG
 }
 }
 
@@ -152,6 +170,35 @@ void form_editor::render()
         const auto &field = form_.fields[*current_];
         write(fmt::format("Editing {}. {}", *current_ + 1, field.label.empty() ? field.var : field.label));
         if (!field.description.empty()) write(field.description);
+        if (!field.media_uri.empty())
+        {
+            if (!field.media_desc.empty()) write(field.media_desc);
+            write(fmt::format("Challenge image: {}", field.media_uri));
+            // Resolve the owning account by editor owner name (adhoc/MUC
+            // flows pass the account name; registration has none yet).
+            weechat::account *acc = nullptr;
+            if (auto it = weechat::accounts.find(owner_);
+                it != weechat::accounts.end())
+                acc = &it->second;
+            if (acc)
+            {
+                weechat::icat_preview_request req;
+                req.buffer = buffer_;
+                req.source = field.media_uri;
+                req.mime = media_mime_from_uri(field.media_uri);
+                invoke_icat_preview(req, *acc);
+            }
+            else if (weechat::config::instance
+                     && weechat_config_boolean(weechat::config::instance->look.icat))
+            {
+                // No account yet (registration): ask icat directly; the
+                // vendored icat.py fits the 40x20 box by pixel aspect.
+                const std::string cmd = fmt::format(
+                    "/icat -print_immediately -quiet -columns 40 -rows 20 {}",
+                    field.media_uri);
+                weechat_command(buffer_, cmd.c_str());
+            }
+        }
         std::ranges::for_each(field.options | std::views::enumerate, [&](const auto entry) {
             const auto &[index, option] = entry;
             write(fmt::format("  {}: {}", index + 1, option.label.empty() ? option.value : option.label));

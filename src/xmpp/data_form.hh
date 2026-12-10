@@ -25,6 +25,9 @@ struct data_form_field {
     std::string label;
     std::string type = "text-single";
     std::string description;
+    // Media challenge (urn:xmpp:media-element:0), when the form carries one.
+    std::string media_uri;
+    std::string media_desc;
     bool required = false;
     bool included = false;
     std::vector<std::string> values;

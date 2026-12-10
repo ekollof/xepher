@@ -35,6 +35,12 @@ auto read_fields(StanzaView parent) -> std::expected<std::vector<data_form_field
         field.required = child.child("required", data_ns).valid();
         field.description = child.child("desc", data_ns).text();
         std::ranges::for_each(child, [&](StanzaView node) {
+            if (node.name() == "media" && node.xmlns() == "urn:xmpp:media-element:0")
+            {
+                field.media_uri = node.child("uri").text();
+                field.media_desc = node.child("desc").text();
+                return;
+            }
             if (node.xmlns() != data_ns) return;
             if (node.name() == "value") field.values.emplace_back(node.text());
             if (node.name() == "option") {
