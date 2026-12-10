@@ -1782,7 +1782,15 @@ int weechat::channel::send_message(std::string_view to, std::string_view body, b
     }
     else
     {
-        msg.body(body_str);
+        // XEP-0394: generate markup from XEP-0393 ad-hoc syntax when present.
+        if (auto generated = generate_xep394_markup(body_str))
+        {
+            msg.body(generated->body);
+            auto markup_spec = build_xep394_markup(*generated);
+            msg.child(markup_spec);
+        }
+        else
+            msg.body(body_str);
         set_transport(weechat::channel::transport::PLAIN, 0);
     }
 

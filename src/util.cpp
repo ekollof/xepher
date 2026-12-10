@@ -231,67 +231,77 @@ XMPP_TEST_EXPORT std::string unescape(std::string_view str)
 
 // XEP-0393: Message Styling
 // Converts XEP-0393 markup to WeeChat color codes
-XMPP_TEST_EXPORT std::string apply_xep393_styling(std::string_view text)
+std::vector<xep393_segment> scan_xep393_styling(std::string_view text)
 {
-    if (text.empty()) return std::string(text);
-    
-    std::string result;
-    result.reserve(text.size() * 2); // Reserve extra space for color codes
-    
+    using Kind = xep393_segment::Kind;
+    std::vector<xep393_segment> segments;
+    std::string plain;
+    auto flush_plain = [&] {
+        if (!plain.empty())
+        {
+            segments.push_back({Kind::plain, std::move(plain), true});
+            plain.clear();
+        }
+    };
+    auto emit = [&](Kind kind, std::string seg_text, bool terminated = true) {
+        flush_plain();
+        segments.push_back({kind, std::move(seg_text), terminated});
+    };
+
     size_t i = 0;
     bool in_preblock = false;
-    
+    std::string pre_text;
+
     while (i < text.length())
     {
         // Handle preformatted blocks (```)
-        if (!in_preblock && i + 2 < text.length() && 
+        if (!in_preblock && i + 2 < text.length() &&
             text[i] == '`' && text[i+1] == '`' && text[i+2] == '`')
         {
             in_preblock = true;
-            result += weechat::RuntimePort::default_runtime().color("gray");
+            flush_plain();
+            pre_text.clear();
             i += 3;
             continue;
         }
-        else if (in_preblock && i + 2 < text.length() && 
+        else if (in_preblock && i + 2 < text.length() &&
                  text[i] == '`' && text[i+1] == '`' && text[i+2] == '`')
         {
             in_preblock = false;
-            result += weechat::RuntimePort::default_runtime().color("resetcolor");
+            segments.push_back({Kind::preformatted, std::move(pre_text), true});
+            pre_text.clear();
             i += 3;
             continue;
         }
-        
+
         // Inside preformatted block, no styling
         if (in_preblock)
         {
-            result += text[i++];
+            pre_text += text[i++];
             continue;
         }
-        
+
         // Block quote (> at start of line)
-        if ((i == 0 || text[i-1] == '\n') && text[i] == '>' && 
+        if ((i == 0 || text[i-1] == '\n') && text[i] == '>' &&
             (i + 1 >= text.length() || text[i+1] == ' '))
         {
-            result += weechat::RuntimePort::default_runtime().color("green");
-            result += '>';
-            i++;
-            // Continue until end of line
+            const size_t line_start = i;
             while (i < text.length() && text[i] != '\n')
-            {
-                result += text[i++];
-            }
-            result += weechat::RuntimePort::default_runtime().color("resetcolor");
-            if (i < text.length())
-                result += text[i++]; // Add the newline
+                ++i;
+            const bool has_newline = i < text.length();
+            emit(Kind::blockquote,
+                 std::string(text.substr(line_start, i - line_start)), has_newline);
+            if (has_newline)
+                ++i;  // newline is re-added by renderer/generator
             continue;
         }
-        
-        char ch = text[i];
-        
+
+        const char ch = text[i];
+
         // Check for inline styling markers
         // Rules: must have whitespace or punctuation before, non-whitespace after
         bool can_start = (i == 0 || isspace(text[i-1]) || ispunct(text[i-1]));
-        
+
         if (can_start && i + 1 < text.length())
         {
             // *strong* (bold)
@@ -301,20 +311,16 @@ XMPP_TEST_EXPORT std::string apply_xep393_styling(std::string_view text)
                 // XEP-0393: spans MUST NOT cross line boundaries
                 while (end < text.length() && text[end] != '*' && text[end] != '\n')
                     end++;
-                
+
                 if (end < text.length() && text[end] == '*' && !isspace(text[end-1]) &&
                     (end + 1 >= text.length() || isspace(text[end+1]) || ispunct(text[end+1])))
                 {
-                    result += weechat::RuntimePort::default_runtime().color("bold");
-                    i++;
-                    while (i < end)
-                        result += text[i++];
-                    result += weechat::RuntimePort::default_runtime().color("-bold");
-                    i++; // Skip closing *
+                    emit(Kind::strong, std::string(text.substr(i + 1, end - i - 1)));
+                    i = end + 1;
                     continue;
                 }
             }
-            
+
             // _emphasis_ (italic/underline)
             else if (ch == '_' && !isspace(text[i+1]))
             {
@@ -322,20 +328,16 @@ XMPP_TEST_EXPORT std::string apply_xep393_styling(std::string_view text)
                 // XEP-0393: spans MUST NOT cross line boundaries
                 while (end < text.length() && text[end] != '_' && text[end] != '\n')
                     end++;
-                
+
                 if (end < text.length() && text[end] == '_' && !isspace(text[end-1]) &&
                     (end + 1 >= text.length() || isspace(text[end+1]) || ispunct(text[end+1])))
                 {
-                    result += weechat::RuntimePort::default_runtime().color("underline");
-                    i++;
-                    while (i < end)
-                        result += text[i++];
-                    result += weechat::RuntimePort::default_runtime().color("-underline");
-                    i++; // Skip closing _
+                    emit(Kind::emphasis, std::string(text.substr(i + 1, end - i - 1)));
+                    i = end + 1;
                     continue;
                 }
             }
-            
+
             // `monospace` (inline code)
             else if (ch == '`' && !isspace(text[i+1]))
             {
@@ -343,20 +345,16 @@ XMPP_TEST_EXPORT std::string apply_xep393_styling(std::string_view text)
                 // XEP-0393: spans MUST NOT cross line boundaries
                 while (end < text.length() && text[end] != '`' && text[end] != '\n')
                     end++;
-                
+
                 if (end < text.length() && text[end] == '`' && !isspace(text[end-1]) &&
                     (end + 1 >= text.length() || isspace(text[end+1]) || ispunct(text[end+1])))
                 {
-                    result += weechat::RuntimePort::default_runtime().color("gray");
-                    i++;
-                    while (i < end)
-                        result += text[i++];
-                    result += weechat::RuntimePort::default_runtime().color("resetcolor");
-                    i++; // Skip closing `
+                    emit(Kind::code, std::string(text.substr(i + 1, end - i - 1)));
+                    i = end + 1;
                     continue;
                 }
             }
-            
+
             // ~strikethrough~ (XEP-0393 §6.2.4 — single tilde U+007E)
             else if (ch == '~' && i + 1 < text.length() && !isspace(text[i+1]))
             {
@@ -372,22 +370,183 @@ XMPP_TEST_EXPORT std::string apply_xep393_styling(std::string_view text)
                     !isspace(text[end-1]) &&
                     (end + 1 >= text.length() || isspace(text[end+1]) || ispunct(text[end+1])))
                 {
-                    result += weechat::RuntimePort::default_runtime().color("red");
-                    i += 1; // Skip opening ~
-                    while (i < end)
-                        result += text[i++];
-                    result += weechat::RuntimePort::default_runtime().color("resetcolor");
-                    i += 1; // Skip closing ~
+                    emit(Kind::deleted, std::string(text.substr(i + 1, end - i - 1)));
+                    i = end + 1;
                     continue;
                 }
             }
         }
-        
+
         // No styling matched, just copy character
-        result += text[i++];
+        plain += text[i++];
     }
-    
+
+    if (in_preblock)
+        segments.push_back({Kind::preformatted, std::move(pre_text), false});
+    flush_plain();
+    return segments;
+}
+
+XMPP_TEST_EXPORT std::string apply_xep393_styling(std::string_view text)
+{
+    if (text.empty()) return std::string(text);
+
+    std::string result;
+    result.reserve(text.size() * 2); // Reserve extra space for color codes
+    auto &runtime = weechat::RuntimePort::default_runtime();
+
+    for (const auto &seg : scan_xep393_styling(text))
+    {
+        using Kind = xep393_segment::Kind;
+        switch (seg.kind)
+        {
+        case Kind::plain:
+            result += seg.text;
+            break;
+        case Kind::strong:
+            result += runtime.color("bold");
+            result += seg.text;
+            result += runtime.color("-bold");
+            break;
+        case Kind::emphasis:
+            result += runtime.color("underline");
+            result += seg.text;
+            result += runtime.color("-underline");
+            break;
+        case Kind::code:
+            result += runtime.color("gray");
+            result += seg.text;
+            result += runtime.color("resetcolor");
+            break;
+        case Kind::deleted:
+            result += runtime.color("red");
+            result += seg.text;
+            result += runtime.color("resetcolor");
+            break;
+        case Kind::blockquote:
+            result += runtime.color("green");
+            result += seg.text;
+            result += runtime.color("resetcolor");
+            if (seg.terminated)
+                result += '\n';
+            break;
+        case Kind::preformatted:
+            result += runtime.color("gray");
+            result += seg.text;
+            if (seg.terminated)
+                result += runtime.color("resetcolor");
+            break;
+        }
+    }
+
     return result;
+}
+
+std::optional<generated_markup> generate_xep394_markup(std::string_view body)
+{
+    generated_markup out;
+    std::size_t cp_count = 0;
+    auto append_text = [&](std::string_view t) {
+        out.body += t;
+        for (const unsigned char c : t)
+            if ((c & 0xC0) != 0x80)
+                ++cp_count;
+    };
+
+    for (const auto &seg : scan_xep393_styling(body))
+    {
+        using Kind = xep393_segment::Kind;
+        const std::size_t start = cp_count;
+        switch (seg.kind)
+        {
+        case Kind::plain:
+            append_text(seg.text);
+            break;
+        case Kind::strong:
+            append_text(seg.text);
+            out.spans.push_back({generated_markup_span::Kind::strong, start, cp_count});
+            break;
+        case Kind::emphasis:
+            append_text(seg.text);
+            out.spans.push_back({generated_markup_span::Kind::emphasis, start, cp_count});
+            break;
+        case Kind::code:
+            append_text(seg.text);
+            out.spans.push_back({generated_markup_span::Kind::code, start, cp_count});
+            break;
+        case Kind::deleted:
+            append_text(seg.text);
+            out.spans.push_back({generated_markup_span::Kind::deleted, start, cp_count});
+            break;
+        case Kind::blockquote: {
+            // Strip the '>' marker (and one following space) from the body;
+            // the <bquote> span carries the semantics instead.
+            std::string_view stripped(seg.text);
+            if (!stripped.empty() && stripped.front() == '>')
+            {
+                stripped.remove_prefix(1);
+                if (!stripped.empty() && stripped.front() == ' ')
+                    stripped.remove_prefix(1);
+            }
+            append_text(stripped);
+            out.spans.push_back({generated_markup_span::Kind::bquote, start, cp_count});
+            if (seg.terminated)
+                append_text("\n");
+            break;
+        }
+        case Kind::preformatted:
+            append_text(seg.text);
+            out.spans.push_back({generated_markup_span::Kind::bcode, start, cp_count});
+            break;
+        }
+    }
+
+    if (out.spans.empty())
+        return std::nullopt;
+    return out;
+}
+
+stanza::spec build_xep394_markup(const generated_markup &generated)
+{
+    stanza::xep0394::markup markup;
+    for (const auto &span : generated.spans)
+    {
+        using Kind = generated_markup_span::Kind;
+        switch (span.kind)
+        {
+        case Kind::emphasis: {
+            stanza::xep0394::span s(span.start, span.end);
+            s.emphasis();
+            markup.span(s);
+            break;
+        }
+        case Kind::strong: {
+            stanza::xep0394::span s(span.start, span.end);
+            s.strong();
+            markup.span(s);
+            break;
+        }
+        case Kind::code: {
+            stanza::xep0394::span s(span.start, span.end);
+            s.code();
+            markup.span(s);
+            break;
+        }
+        case Kind::deleted: {
+            stanza::xep0394::span s(span.start, span.end);
+            s.deleted();
+            markup.span(s);
+            break;
+        }
+        case Kind::bcode:
+            markup.bcode(stanza::xep0394::bcode(span.start, span.end));
+            break;
+        case Kind::bquote:
+            markup.bquote(stanza::xep0394::bquote(span.start, span.end));
+            break;
+        }
+    }
+    return markup;
 }
 
 // XEP-0394: Message Markup (receive-only)

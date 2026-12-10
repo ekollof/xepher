@@ -78,6 +78,44 @@ sm_stanza_for_replay(xmpp_ctx_t *ctx,
 // XEP-0393: Message Styling
 XMPP_TEST_EXPORT std::string apply_xep393_styling(std::string_view text);
 
+namespace stanza {
+class spec;
+}  // namespace stanza
+
+// One styled run from the XEP-0393 scanner shared by the renderer above
+// and XEP-0394 markup generation on send. For blockquote segments `text`
+// is the raw line including the '>' marker; `terminated` means the line
+// ended with a newline (blockquote) or a closing fence (preformatted).
+struct xep393_segment {
+    enum class Kind { plain, strong, emphasis, code, deleted, blockquote, preformatted };
+    Kind kind = Kind::plain;
+    std::string text;
+    bool terminated = true;
+};
+
+[[nodiscard]] XMPP_TEST_EXPORT std::vector<xep393_segment>
+scan_xep393_styling(std::string_view text);
+
+struct generated_markup_span {
+    enum class Kind { emphasis, strong, code, deleted, bcode, bquote };
+    Kind kind;
+    std::size_t start = 0;  // unicode code points into generated body
+    std::size_t end = 0;
+};
+
+struct generated_markup {
+    std::string body;
+    std::vector<generated_markup_span> spans;
+};
+
+// XEP-0394 send side: derive markup from XEP-0393 ad-hoc syntax in `body`.
+// Returns nullopt when the body contains no styling.
+[[nodiscard]] XMPP_TEST_EXPORT std::optional<generated_markup>
+generate_xep394_markup(std::string_view body);
+
+[[nodiscard]] XMPP_TEST_EXPORT stanza::spec
+build_xep394_markup(const generated_markup &generated);
+
 // XEP-0394: Message Markup (receive-only)
 // Returns a WeeChat-colour-coded string derived from `plain_text` using the
 // <markup xmlns='urn:xmpp:markup:0'> child of `stanza`, or an empty string

@@ -4678,3 +4678,49 @@ TEST_CASE("parse_data_form captures media challenge")
     CHECK(form->fields[0].media_desc == "Type the characters in the image");
 }
 
+TEST_CASE("generate_xep394_markup derives spans from 0393 syntax")
+{
+    auto gen = generate_xep394_markup("Hello *bold* and _it_ `code` ~gone~");
+    REQUIRE(gen.has_value());
+    CHECK(gen->body == "Hello bold and it code gone");
+    REQUIRE(gen->spans.size() == 4);
+    CHECK(gen->spans[0].kind == generated_markup_span::Kind::strong);
+    CHECK(gen->spans[0].start == 6);
+    CHECK(gen->spans[0].end == 10);
+    CHECK(gen->spans[1].kind == generated_markup_span::Kind::emphasis);
+    CHECK(gen->spans[1].start == 15);
+    CHECK(gen->spans[1].end == 17);
+    CHECK(gen->spans[2].kind == generated_markup_span::Kind::code);
+    CHECK(gen->spans[3].kind == generated_markup_span::Kind::deleted);
+
+    // No styling -> no markup (send path keeps the body untouched).
+    CHECK_FALSE(generate_xep394_markup("plain text here").has_value());
+
+    // Unicode offsets are code points, not bytes.
+    auto uni = generate_xep394_markup("héllo *wörld*");
+    REQUIRE(uni.has_value());
+    CHECK(uni->body == "héllo wörld");
+    REQUIRE(uni->spans.size() == 1);
+    CHECK(uni->spans[0].start == 6);
+    CHECK(uni->spans[0].end == 11);
+
+    // Blockquote lines strip the marker and span the quoted text.
+    auto quote = generate_xep394_markup("> quoted words\nplain");
+    REQUIRE(quote.has_value());
+    CHECK(quote->body == "quoted words\nplain");
+    REQUIRE(quote->spans.size() == 1);
+    CHECK(quote->spans[0].kind == generated_markup_span::Kind::bquote);
+    CHECK(quote->spans[0].start == 0);
+    CHECK(quote->spans[0].end == 12);
+
+    // Built markup round-trips through our own 0394 receiver.
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+    auto built = build_xep394_markup(*gen);
+    const std::string xml = stanza_to_xml(env.ctx, built.build(env.ctx).get());
+    CHECK(xml.contains("<strong/>"));
+    CHECK(xml.contains("<emphasis/>"));
+    CHECK(xml.contains("<code/>"));
+    CHECK(xml.contains("<deleted/>"));
+}
+
