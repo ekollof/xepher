@@ -39,6 +39,7 @@
 #include "xmpp/stanza.hh"
 #include "xmpp/message_pep_feed.hh"
 #include "xmpp/message_bob.hh"
+#include "xmpp/message_mentions.hh"
 #include "weechat/icat_preview.hh"
 #include "weechat/ui_port.hh"
 #include "weechat/line_store.hh"
@@ -1881,6 +1882,26 @@ int weechat::channel::send_message(std::string_view to, std::string_view body, b
     if (type != weechat::channel::chat_type::MUC)
     {
         msg.receipt_request().chat_marker_markable();
+    }
+
+    // XEP-0372: emit mention references for @nick mentions of occupants.
+    if (type == weechat::channel::chat_type::MUC)
+    {
+        std::vector<std::string> occupant_nicks;
+        occupant_nicks.reserve(members.size());
+        for (const auto &[member_id, member] : members)
+        {
+            const auto slash = member_id.rfind('/');
+            if (slash != std::string::npos && slash + 1 < member_id.size())
+                occupant_nicks.emplace_back(member_id.substr(slash + 1));
+        }
+        for (const auto &nick : ::xmpp::find_mentioned_nicks(
+                 body_str, occupant_nicks, own_nick()))
+        {
+            auto ref = stanza::xep0372::mention_reference(
+                fmt::format("xmpp:{}/{}", id, nick));
+            msg.child(ref);
+        }
     }
 
     msg.store();

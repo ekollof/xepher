@@ -52,6 +52,7 @@
 #include "xmpp/message_aesgcm.hh"
 #include "xmpp/message_sticker_emoji.hh"
 #include "xmpp/message_bob.hh"
+#include "xmpp/message_mentions.hh"
 #include "xmpp/message_omemo.hh"
 #include "xmpp/message_invite.hh"
 #include "xmpp/message_ephemeral.hh"
@@ -82,7 +83,6 @@
 // Shared libstrophe fixture
 // ─────────────────────────────────────────────────────────────────────────────
 namespace {
-
 struct unit_strophe_env {
     xmpp_ctx_t *ctx{nullptr};
     unit_strophe_env()
@@ -4392,5 +4392,46 @@ TEST_CASE("xhtml_to_weechat renders lists, headings, ins/sub/sup")
         "<body xmlns='http://www.w3.org/1999/xhtml'>"
         "<span style='text-decoration: line-through'>gone</span></body>");
     CHECK(strike.contains("gone"));
+}
+
+TEST_CASE("merge_vcard_photo replaces PHOTO and preserves fields")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    xmpp_stanza_t *vc = xmpp_stanza_new_from_string(
+        env.ctx,
+        "<vCard xmlns='vcard-temp'><FN>Alice</FN>"
+        "<PHOTO><TYPE>image/gif</TYPE><BINVAL>b2xk</BINVAL></PHOTO>"
+        "<NOTE>keep me</NOTE></vCard>");
+    REQUIRE(vc != nullptr);
+
+    auto merged = xmpp::merge_vcard_photo(
+        xmpp::StanzaView(vc), "image/png", "aGVsbG8=");
+    REQUIRE(merged.has_value());
+    auto built = merged->build(env.ctx);
+    const std::string xml = stanza_to_xml(env.ctx, built.get());
+
+    CHECK(xml.contains("<FN>Alice</FN>"));
+    CHECK(xml.contains("<NOTE>keep me</NOTE>"));
+    CHECK(xml.contains("<TYPE>image/png</TYPE>"));
+    CHECK(xml.contains("<BINVAL>aGVsbG8=</BINVAL>"));
+    CHECK_FALSE(xml.contains("b2xk"));
+    CHECK_FALSE(xml.contains("image/gif"));
+
+    xmpp_stanza_release(vc);
+}
+
+TEST_CASE("find_mentioned_nicks matches @nick tokens")
+{
+    const std::vector<std::string> occupants{"Alice", "Bob", "carolDanvers"};
+    const auto found = xmpp::find_mentioned_nicks(
+        "hi @alice, and @Bob: ping @bob again, @unknown, me@alice, @caroldanvers!",
+        occupants, "Alice");
+    REQUIRE(found.size() == 2);
+    CHECK(found[0] == "Bob");
+    CHECK(found[1] == "carolDanvers");
+    CHECK(xmpp::find_mentioned_nicks("no mentions here", occupants, "Alice").empty());
+    CHECK(xmpp::find_mentioned_nicks("@Alice self", occupants, "Alice").empty());
 }
 

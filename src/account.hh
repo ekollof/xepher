@@ -351,6 +351,10 @@ namespace weechat
             std::string field;            // e.g. "fn", "email", …
             std::string value;            // new value to set
             bool publishing = false;
+            // When photo_b64 is non-empty this is a PHOTO update from
+            // /setavatar instead of a single-field /setvcard edit.
+            std::string photo_mime;
+            std::string photo_b64;
         };
         std::unordered_map<std::string, setvcard_query_info> setvcard_queries;  // iq_id -> info
 

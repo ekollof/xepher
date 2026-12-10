@@ -24,6 +24,7 @@
 #include "xmpp/stanza.hh"
 #include "xmpp/node.hh"
 #include "xmpp/xep-0084.inl"
+#include "xmpp/xep-0054.inl"
 #include "weechat/ui_port.hh"
 
 std::string weechat::avatar::calculate_hash(std::span<const uint8_t> data)
@@ -404,6 +405,17 @@ bool weechat::avatar::publish(account& acc, std::string_view filepath)
                 mime_type.c_str(), image_bytes.size(), img_width, img_height),
             xmpp_stanza_release};
         acc.connection.send(iq.get());
+    }
+
+    // XEP-0054/XEP-0153: publish the same bytes as vCard PHOTO (read-merge
+    // via the /setvcard flow) so both avatar protocols stay in sync.
+    {
+        xmpp_stanza_t *iq = ::xmpp::xep0054::vcard_request(acc.context, nullptr);
+        const std::string req_id = ::xmpp::StanzaView(iq).attr_string("id");
+        if (!req_id.empty())
+            acc.setvcard_queries[req_id] = {acc.buffer, "PHOTO", "", false, mime_type, b64};
+        acc.connection.send(iq);
+        xmpp_stanza_release(iq);
     }
 
     // Save to local cache so we don't re-fetch what we just published

@@ -68,6 +68,24 @@ std::expected<stanza::spec, std::string> merge_vcard_field(StanzaView vcard, std
     return replace_child(vcard, name, nested, value);
 }
 
+std::expected<stanza::spec, std::string> merge_vcard_photo(StanzaView vcard, std::string_view mime, std::string_view b64)
+{
+    if (!vcard.valid() || mime.empty() || b64.empty())
+        return std::unexpected("Invalid vCard or empty photo");
+    preserved_element out(vcard);
+    std::ranges::for_each(vcard, [&](StanzaView child) {
+        if (child.is_text()) { out.append_text(child.text()); return; }
+        if (child.name() == "PHOTO" && child.xmlns() == vcard.xmlns())
+            return;  // replaced by the new PHOTO appended below
+        out.child(std::shared_ptr<xmpp_stanza_t>(xmpp_stanza_copy(child.raw()), xmpp_stanza_release));
+    });
+    preserved_element photo("PHOTO", std::string_view{});
+    photo.child(preserved_element("TYPE", mime));
+    photo.child(preserved_element("BINVAL", b64));
+    out.child(photo);
+    return out;
+}
+
 namespace {
 
 [[nodiscard]] std::string child_text(const StanzaView parent, const std::string_view name)

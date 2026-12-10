@@ -34,7 +34,9 @@ bool weechat::connection::handle_vcard_iq_event(xmpp_stanza_t *stanza, std::stri
             ui->printf_error("Cannot safely update vCard: server returned no vCard");
             return true;
         }
-        auto merged = ::xmpp::merge_vcard_field(existing, pending.field, pending.value);
+        auto merged = pending.photo_b64.empty()
+            ? ::xmpp::merge_vcard_field(existing, pending.field, pending.value)
+            : ::xmpp::merge_vcard_photo(existing, pending.photo_mime, pending.photo_b64);
         if (!merged) {
             ui->printf_error(merged.error());
             return true;

@@ -218,6 +218,7 @@ namespace stanza {
 #include "xep-0333.inl"
 #include "xep-0352.inl"
 #include "xep-0359.inl"
+#include "xep-0372.inl"
 #include "xep-0380.inl"
 #include "xep-0382.inl"
 #include "xep-0384.inl"

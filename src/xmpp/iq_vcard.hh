@@ -17,6 +17,10 @@ namespace xmpp {
 [[nodiscard]] XMPP_TEST_EXPORT std::expected<stanza::spec, std::string> merge_vcard_field(
     StanzaView vcard, std::string_view field, std::string_view value);
 
+// Replace (or insert) the vCard PHOTO element, preserving all other fields.
+[[nodiscard]] XMPP_TEST_EXPORT std::expected<stanza::spec, std::string> merge_vcard_photo(
+    StanzaView vcard, std::string_view mime, std::string_view b64);
+
 struct vcard_temp_fields {
     std::optional<std::string> fn;
     std::optional<std::string> nickname;
