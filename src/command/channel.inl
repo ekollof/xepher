@@ -103,6 +103,7 @@ int command__enter([[maybe_unused]] const void *pointer,
 
             // Treat as a fresh join so smart-filter/MAM paths refresh occupancy.
             ptr_channel->joining = true;
+            ptr_channel->join_conflict_retries = 0;
             xmpp::send_muc_join_presence(*ptr_account, pres_jid, room_password);
 
             // The optional trailing positional arg is the first message to
@@ -143,6 +144,7 @@ int command__enter([[maybe_unused]] const void *pointer,
         }
 
         ptr_channel->joining = true;
+        ptr_channel->join_conflict_retries = 0;
         xmpp::send_muc_join_presence(*ptr_account, pres_jid, room_password);
     }
 

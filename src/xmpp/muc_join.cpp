@@ -73,6 +73,7 @@ void rejoin_open_mucs(weechat::account &account, const std::string_view reason)
 
         // Reset join flood filter so history/occupants refresh like a real join.
         ch.joining = true;
+        ch.join_conflict_retries = 0;
         weechat::UiPort::for_buffer(account.buffer)->printf_network(
             fmt::format("Re-joining MUC after {}: {}", reason_str, room_jid));
         send_muc_join_presence(account, pres_jid);

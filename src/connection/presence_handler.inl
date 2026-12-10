@@ -85,15 +85,44 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                                           error.description ? error.description->c_str() : "",
                                           error.description ? ")" : "");
             weechat::UiPort::for_buffer(channel->buffer)->printf(msg);
-            if (pres.has_muc
-                && error.reason == "Not on Member List")
+            if (pres.has_muc && error.reason == "Nickname Conflict"
+                && channel->type == weechat::channel::chat_type::MUC)
+            {
+                auto ui = weechat::UiPort::for_buffer(channel->buffer);
+                const std::string attempted = !pres.from->resource.empty()
+                    ? pres.from->resource : std::string(channel->own_nick());
+
+                if (channel->join_conflict_retries == 0 && !attempted.empty())
                 {
-                    auto ui = weechat::UiPort::for_buffer(channel->buffer);
-                    ui->printf_error(fmt::format(
-                        "{}: this room may require membership — "
-                        "try /mucregister [nick] or /mucregister query",
-                        WEECHAT_XMPP_PLUGIN_NAME));
+                    // XEP-0045 §7.2.9: the desired nick is already in use,
+                    // often by our own stale session after a drop or reload.
+                    // Retry once with a suffixed nick instead of giving up.
+                    channel->join_conflict_retries = 1;
+                    const std::string retry_nick = attempted + "_";
+                    ui->printf_info(fmt::format(
+                        "{}: nickname \"{}\" is in use — retrying as \"{}\"",
+                        WEECHAT_XMPP_PLUGIN_NAME, attempted, retry_nick));
+                    ::xmpp::send_muc_join_presence(
+                        account, fmt::format("{}/{}", channel->id, retry_nick));
                 }
+                else
+                {
+                    channel->join_conflict_retries = 0;
+                    ui->printf_error(fmt::format(
+                        "{}: nickname is still in use — a previous session may "
+                        "still be joined; join with another nick: /join {}/<nick>",
+                        WEECHAT_XMPP_PLUGIN_NAME, channel->id));
+                }
+            }
+            else if (pres.has_muc
+                && error.reason == "Not on Member List")
+            {
+                auto ui = weechat::UiPort::for_buffer(channel->buffer);
+                ui->printf_error(fmt::format(
+                    "{}: this room may require membership — "
+                    "try /mucregister [nick] or /mucregister query",
+                    WEECHAT_XMPP_PLUGIN_NAME));
+            }
         }
         else
         {
@@ -174,6 +203,7 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                     {
                         const bool was_joining = channel->joining;
                         channel->joining = false;
+                        channel->join_conflict_retries = 0;
 
                         // MAM catch-up for MUC: fetch messages missed since last
                         // disconnect.  Mirror the same pattern used for PM channels

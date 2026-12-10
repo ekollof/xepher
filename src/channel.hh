@@ -251,6 +251,10 @@ namespace weechat
         // (between receiving status 110 and the first non-presence stanza / explicit reset)
         bool joining = false;
 
+        // XEP-0045 §7.2.9: count automatic join retries after a nickname conflict
+        // so a stale session holding the nick cannot loop us forever.
+        unsigned join_conflict_retries = 0;
+
         // XEP-0085: JIDs that have sent us at least one chat state notification,
         // meaning they support the protocol and we may send states back to them.
         // For MUC we always send (room echoes tell us all clients support it).

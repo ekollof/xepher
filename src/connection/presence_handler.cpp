@@ -23,6 +23,7 @@
 #include "xmpp/stanza.hh"
 #include "xmpp/stanza_view.hh"
 #include "xmpp/atom.hh"
+#include "xmpp/muc_join.hh"
 #include "config.hh"
 #include "account.hh"
 #include "user.hh"
