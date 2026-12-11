@@ -398,6 +398,23 @@ void command__init()
         weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /mood");
 
     hook = weechat_hook_command(
+        "geoloc",
+        N_("publish your location via PEP (XEP-0080)"),
+        N_("<lat,lon> [description...] | off"),
+        N_("  lat,lon: coordinates in decimal degrees (lat in [-90,90], lon in [-180,180])\n"
+           "  description: optional human-readable <text>\n"
+           "  off: stop publishing (empty <geoloc/>)\n\n"
+           "Publishes to your own PEP geoloc node with a <timestamp>; contacts\n"
+           "subscribed to your geoloc node receive the update.\n"
+           "Examples:\n"
+           "  /geoloc 48.171761,-3.3667986\n"
+           "  /geoloc 48.171761,-3.3667986 Brittany, France\n"
+           "  /geoloc off"),
+        nullptr, &command__geoloc, nullptr, nullptr);
+    if (!hook)
+        weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /geoloc");
+
+    hook = weechat_hook_command(
         "activity",
         N_("set or clear your activity (XEP-0108)"),
         N_("[<category>[/<specific>] [text]]"),

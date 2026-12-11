@@ -52,6 +52,7 @@ int command__op(COMMAND_ARGS);
 int command__deop(COMMAND_ARGS);
 int command__mucregister(COMMAND_ARGS);
 int command__mood(COMMAND_ARGS);
+int command__geoloc(COMMAND_ARGS);
 int command__msg(COMMAND_ARGS);
 int command__muc_nick(COMMAND_ARGS);
 int command__notify(COMMAND_ARGS);

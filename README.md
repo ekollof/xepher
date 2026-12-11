@@ -1481,6 +1481,8 @@ switch). Use `/enter` or `/join` manually to join and switch to the room buffer.
 |---------|-------------|
 | `/ping [jid]` | Send XMPP ping (XEP-0199) |
 | `/mood [mood [text]]` | Publish mood via PEP (XEP-0107) |
+| `/geoloc <lat,lon> [description...]` | Publish your location via PEP (XEP-0080; includes timestamp) |
+| `/geoloc off` | Stop publishing location (empty `<geoloc/>`) |
 | `/activity [category[/specific] [text]]` | Publish activity via PEP (XEP-0108) |
 | `/xml <stanza>` | Send raw XML (advanced/debug) |
 | `/xmpp` | Show plugin version |

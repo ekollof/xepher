@@ -198,6 +198,97 @@ int command__mood(const void *pointer, void *data,
     return WEECHAT_RC_OK;
 }
 
+// XEP-0080 §4: publish own location to the PEP geoloc node.
+//   /geoloc <lat,lon> [description...]   publish location (with timestamp)
+//   /geoloc off                          publish empty <geoloc/> (stop)
+int command__geoloc(const void *pointer, void *data,
+                    struct t_gui_buffer *buffer, int argc,
+                    char **argv, char **argv_eol)
+{
+    weechat::account *ptr_account = nullptr;
+    weechat::channel *ptr_channel = nullptr;
+
+    (void) pointer;
+    (void) data;
+
+    buffer__get_account_and_channel(buffer, &ptr_account, &ptr_channel);
+
+    if (!ptr_account)
+        return WEECHAT_RC_ERROR;
+
+    auto ui = weechat::UiPort::for_buffer(buffer);
+
+    if (!ptr_account->connected())
+    {
+        ui->printf_error(fmt::format(
+            "{}: you are not connected to server", WEECHAT_XMPP_PLUGIN_NAME));
+        return WEECHAT_RC_OK;
+    }
+
+    if (argc < 2)
+    {
+        ui->printf_error(fmt::format(
+            "{}: usage: /geoloc <lat,lon> [description...] | /geoloc off",
+            WEECHAT_XMPP_PLUGIN_NAME));
+        return WEECHAT_RC_OK;
+    }
+
+    stanza::xep0080::geoloc payload;
+    std::string coords_desc;
+    if (std::string_view(argv[1]) == "off")
+    {
+        coords_desc = "location publishing stopped";
+    }
+    else
+    {
+        const std::string_view arg(argv[1]);
+        const auto comma = arg.find(',');
+        auto trim = [](std::string_view s) {
+            const auto b = s.find_first_not_of(' ');
+            return b == std::string_view::npos
+                ? std::string_view{}
+                : s.substr(b, s.find_last_not_of(' ') - b + 1);
+        };
+        const std::string_view lat_sv = comma == std::string_view::npos
+            ? std::string_view{} : trim(arg.substr(0, comma));
+        const std::string_view lon_sv = comma == std::string_view::npos
+            ? std::string_view{} : trim(arg.substr(comma + 1));
+        auto lat = parse_double(lat_sv);
+        auto lon = parse_double(lon_sv);
+        if (comma == std::string_view::npos || !lat || !lon
+            || *lat < -90.0 || *lat > 90.0 || *lon < -180.0 || *lon > 180.0)
+        {
+            ui->printf_error(fmt::format(
+                "{}: /geoloc: invalid coordinates '{}' (expected lat,lon "
+                "with lat in [-90,90], lon in [-180,180])",
+                WEECHAT_XMPP_PLUGIN_NAME, argv[1]));
+            return WEECHAT_RC_OK;
+        }
+
+        const std::string ts =
+            fmt::format("{:%Y-%m-%dT%H:%M:%SZ}",
+                        fmt::gmtime(std::time(nullptr)));
+        payload.lat(lat_sv).lon(lon_sv).timestamp(ts);
+        if (argc >= 3)
+            payload.text(std::string_view(argv_eol[2]));
+        coords_desc =
+            fmt::format("location published: {},{}", lat_sv, lon_sv);
+    }
+
+    auto item = stanza::xep0060::item().payload(payload);
+    auto publish =
+        stanza::xep0060::publish("http://jabber.org/protocol/geoloc").item(item);
+    auto pubsub = stanza::xep0060::pubsub().publish(publish);
+    auto iq = stanza::iq()
+        .type("set")
+        .id(stanza::uuid(ptr_account->context))
+        .pubsub(pubsub);
+    ptr_account->connection.send(iq.build(ptr_account->context).get());
+
+    ui->printf_network(fmt::format("xmpp: {}", coords_desc));
+    return WEECHAT_RC_OK;
+}
+
 int command__activity(const void *pointer, void *data,
                       struct t_gui_buffer *buffer, int argc,
                       char **argv, char **argv_eol)

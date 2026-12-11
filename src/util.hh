@@ -52,6 +52,11 @@ parse_sm_location(std::string_view location);
 [[nodiscard]] XMPP_TEST_EXPORT std::expected<std::int64_t, std::string>
 parse_int64(std::string_view value);
 
+// Parse a decimal floating-point value (full-string); a leading '+' is
+// accepted even though std::from_chars rejects it.
+[[nodiscard]] XMPP_TEST_EXPORT std::expected<double, std::string>
+parse_double(std::string_view value);
+
 // Format a local-time timestamp for MAM banners (YYYY-MM-DD HH:MM).
 [[nodiscard]] XMPP_TEST_EXPORT std::string format_local_timestamp(std::time_t t);
 

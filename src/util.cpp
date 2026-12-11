@@ -103,6 +103,22 @@ parse_int64(std::string_view value)
     return parsed;
 }
 
+XMPP_TEST_EXPORT std::expected<double, std::string>
+parse_double(std::string_view value)
+{
+    if (value.starts_with('+'))
+        value = value.substr(1);
+    if (value.empty())
+        return std::unexpected("empty");
+    double parsed = 0;
+    const auto *begin = value.data();
+    const auto *end = value.data() + value.size();
+    const auto [ptr, error] = std::from_chars(begin, end, parsed);
+    if (error != std::errc {} || ptr != end)
+        return std::unexpected("invalid double");
+    return parsed;
+}
+
 XMPP_TEST_EXPORT std::string expand_tilde_path(std::string_view path)
 {
     if (path.empty() || path.front() != '~')

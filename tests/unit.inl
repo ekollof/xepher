@@ -3363,6 +3363,44 @@ TEST_CASE("XEP-0472 geotag builder")
     CHECK(!bare_xml.contains("<text>"));
 }
 
+TEST_CASE("XEP-0080 geoloc payload builder")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    stanza::xep0080::geoloc payload;
+    payload.lat("45.44")
+        .lon("12.33")
+        .text("Venice, Italy")
+        .timestamp("2004-02-19T21:12:00Z");
+
+    auto built = payload.build(env.ctx);
+    std::string xml = stanza_to_xml(env.ctx, built.get());
+
+    CHECK(xml.contains("<geoloc xmlns=\"http://jabber.org/protocol/geoloc\">"));
+    CHECK(xml.contains("<lat>45.44</lat>"));
+    CHECK(xml.contains("<lon>12.33</lon>"));
+    CHECK(xml.contains("<text>Venice, Italy</text>"));
+    CHECK(xml.contains("<timestamp>2004-02-19T21:12:00Z</timestamp>"));
+
+    // Empty element = stop publishing (§4).
+    stanza::xep0080::geoloc stop;
+    const std::string stop_xml =
+        stanza_to_xml(env.ctx, stop.build(env.ctx).get());
+    CHECK(stop_xml.contains("<geoloc xmlns=\"http://jabber.org/protocol/geoloc\""));
+    CHECK(!stop_xml.contains("<lat>"));
+}
+
+TEST_CASE("parse_double helper")
+{
+    CHECK(*parse_double("48.171761") == 48.171761);
+    CHECK(*parse_double("-3.3667986") == -3.3667986);
+    CHECK(*parse_double("+12.33") == 12.33);
+    CHECK(!parse_double(""));
+    CHECK(!parse_double("abc"));
+    CHECK(!parse_double("12.33x"));
+}
+
 TEST_CASE("XEP-0511 rdf:Description link metadata builder")
 {
     unit_strophe_env env;

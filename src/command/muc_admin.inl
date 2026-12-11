@@ -1809,13 +1809,8 @@ int command__feed(const void *pointer, void *data,
                      const auto b = s.find_first_not_of(' ');
                      if (b == std::string_view::npos)
                          return std::unexpected("empty coordinate");
-                     s = s.substr(b, s.find_last_not_of(' ') - b + 1);
-                     double d = 0;
-                     const auto [ptr, ec] =
-                         std::from_chars(s.data(), s.data() + s.size(), d);
-                     if (ec != std::errc{} || ptr != s.data() + s.size())
-                         return std::unexpected("not a number");
-                     return d;
+                     return parse_double(
+                         s.substr(b, s.find_last_not_of(' ') - b + 1));
                  };
                  auto fail = [&](std::string_view why) {
                      ui->printf_error(fmt::format(

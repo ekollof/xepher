@@ -1,0 +1,450 @@
+<!DOCTYPE html SYSTEM "about:legacy-compat">
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><title>XEP-0080: User Location</title><style type="text/css">
+/* don't mind this hack */
+nav#toc h2:before {
+display: none;
+content: "XEP-0080";
+}
+        </style><link rel="stylesheet" type="text/css" href="xmpp.css"><link href="prettify.css" type="text/css" rel="stylesheet"><link rel="shortcut icon" type="image/x-icon" href="/favicon.ico"><script type="text/javascript" src="prettify.js"></script><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="title" content="XEP-0080: User Location"><meta name="description" content="This specification defines an XMPP protocol extension for communicating information about the current geographical or physical location of an entity."><meta name="DC.Title" content="User Location"><meta name="DC.Creator" content="Joe Hildebrand"><meta name="DC.Creator" content="Peter Saint-Andre"><meta name="DC.Description" content="This specification defines an XMPP protocol extension for communicating information about the current geographical or physical location of an entity."><meta name="DC.Publisher" content="XMPP Standards Foundation"><meta name="DC.Contributor" content="XMPP Extensions Editor"><meta name="DC.Date" content="2025-06-13"><meta name="DC.Type" content="XMPP Extension Protocol"><meta name="DC.Format" content="XHTML"><meta name="DC.Identifier" content="XEP-0080"><meta name="DC.Language" content="en"><meta name="DC.Rights" content="This XMPP Extension Protocol is copyright © 1999 – 2024 by the XMPP Standards Foundation (XSF)."><meta property="og:type" content="website"><meta property="og:url" content="https://xmpp.org/extensions/xep-0080.html"><meta property="og:title" content="XEP-0080: User Location"><meta property="og:description" content="This specification defines an XMPP protocol extension for communicating information about the current geographical or physical location of an entity."><meta property="og:image" content="https://xmpp.org/images/logos/xmpp-logo-text-banner.jpg"><meta property="og:image:alt" content="XMPP (Extensible Messaging and Presence Protocol) Logo"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary"><meta name="twitter:url" content="https://xmpp.org/extensions/xep-0080.html"><meta name="twitter:title" content="XEP-0080: User Location"><meta name="twitter:description" content="This specification defines an XMPP protocol extension for communicating information about the current geographical or physical location of an entity."><meta name="twitter:image" content="https://xmpp.org/images/logos/xmpp-logo-text-banner.jpg"></head><body onload="prettyPrint()"><h1>XEP-0080: User Location</h1><div class="docmeta-wrap"><dl id="docmeta" class="compact"><dt>Abstract</dt><dd>This specification defines an XMPP protocol extension for communicating information about the current geographical or physical location of an entity.</dd><dt>Authors</dt><dd><ul class="authors"><li>Joe Hildebrand</li><li>Peter Saint-Andre</li></ul></dd><dt>Copyright</dt><dd>© 2003 – 2025 XMPP Standards Foundation. <a href="#appendix-legal">SEE LEGAL NOTICES</a>.</dd><dt>Status</dt><dd><p>Stable</p><div id="status-notice" class="draft standards track">NOTICE: The protocol defined herein is a <strong>Stable Standard</strong> of the XMPP Standards Foundation. Implementations are encouraged and the protocol is appropriate for deployment in production systems, but some changes to the protocol are possible before it becomes a Final Standard.</div></dd><dt>Type</dt><dd>Standards Track</dd><dt>Version</dt><dd>1.10.0 (2025-06-13)</dd></dl><div class="timeline-wrap"><div class="timeline-head">Document Lifecycle</div><ol class="timeline"><li>Experimental</li><li>Proposed</li><li class="current">Stable</li><li>Final</li></ol></div></div><nav id="toc"><a href="#top"><h2>Table of Contents</h2></a><ol class="toc"><li><a href="#intro">Introduction</a></li><li><a href="#reqs">Requirements</a></li><li><a href="#format">Data Format</a></li><li><a href="#transport">Recommended Transport</a><ol><li><a href="#usecases-pubsub">Entity publishes location via PEP</a></li></ol></li><li><a href="#impl">Implementation Notes</a></li><li><a href="#mapping">Mapping to Other Formats</a></li><li><a href="#i18n">Internationalization Considerations</a></li><li><a href="#security">Security Considerations</a></li><li><a href="#iana">IANA Considerations</a></li><li><a href="#registrar">XMPP Registrar Considerations</a><ol><li><a href="#registrar-ns">Protocol Namespaces</a></li></ol></li><li><a href="#schema">XML Schema</a></li></ol><h6><a href="#appendices">Appendices</a></h6><ol class="toc-appendices"><li><a href="#appendix-docinfo">Document Information</a></li><li><a href="#appendix-authorinfo">Author Information</a></li><li><a href="#appendix-legal">Legal Notices</a></li><li><a href="#appendix-xmpp">Relation to XMPP</a></li><li><a href="#appendix-discuss">Discussion Venue</a></li><li><a href="#appendix-conformance">Requirements Conformance</a></li><li><a href="#appendix-notes">Notes</a></li><li><a href="#appendix-revs">Revision History</a></li><li><a href="#appendix-biblatex">Bib(La)Tex Entry</a></li></ol></nav><h2 id="intro">1.
+       Introduction<a class="anchor-link" href="#intro"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <p class="" style="">This document defines a format for capturing data about an entity's geographical location (geoloc). The format defined herein can describe most earthbound geographical locations, especially locations that may change fairly frequently. Potential uses for this approach include:</p>
+  <ul class="" style="">
+    <li class="" style="">Publishing location information to a set of subscribers.</li>
+    <li class="" style="">Querying another entity for its location.</li>
+    <li class="" style="">Sending location information to another entity.</li>
+    <li class="" style="">Attaching location information to presence.</li>
+  </ul>
+  <p class="" style="">Geographical location is captured in terms of Global Positioning System (GPS) coordinates as well as civil location (city, street, building, etc.).</p>
+<h2 id="reqs">2.
+       Requirements<a class="anchor-link" href="#reqs"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <p class="" style="">The format defined herein was designed to address the following requirements:</p>
+  <ul class="" style="">
+    <li class="" style="">It shall be possible to encapsulate location in terms of Global Positioning System (GPS) coordinates as well as civil location (city, street, building, etc.).</li>
+    <li class="" style="">The GPS encoding mechanism shall have a single set of units, so that receivers do not need to use heuristics to determine an entity's position.</li>
+    <li class="" style="">It shall be possible to specify the known amount of error in the GPS coordinates.</li>
+    <li class="" style="">It shall be possible to include a natural-language description of the location.</li>
+  </ul>
+<h2 id="format">3.
+       Data Format<a class="anchor-link" href="#format"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <p class="" style="">Information about the entity's location is provided by the entity and propagated on the network by the entity's associated application (usually a client). The information is structured by means of a &lt;geoloc/&gt; element that is qualified by the 'http://jabber.org/protocol/geoloc' namespace; the location information itself is provided as the XML character data of the following child elements:</p>
+  <figure class="table"><figcaption id="table-1"><strong>Table 1:</strong> Child Elements<a class="anchor-link" href="#table-1"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><table>
+    <tr class="body">
+      <th colspan="" rowspan="">Element Name</th>
+      <th colspan="" rowspan="">Datatype</th>
+      <th colspan="" rowspan="">Definition</th>
+      <th colspan="" rowspan="">Example</th>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">accuracy</td>
+      <td align="" colspan="" rowspan="">xs:decimal</td>
+      <td align="" colspan="" rowspan="">Horizontal GPS error in meters; this element obsoletes the &lt;error/&gt; element</td>
+      <td align="" colspan="" rowspan="">10</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">alt</td>
+      <td align="" colspan="" rowspan="">xs:decimal</td>
+      <td align="" colspan="" rowspan="">Altitude in meters above or below sea level</td>
+      <td align="" colspan="" rowspan="">1609</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">altaccuracy</td>
+      <td align="" colspan="" rowspan="">xs:decimal</td>
+      <td align="" colspan="" rowspan="">Vertical GPS error in meters</td>
+      <td align="" colspan="" rowspan="">10</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">area</td>
+      <td align="" colspan="" rowspan="">xs:string</td>
+      <td align="" colspan="" rowspan="">A named area such as a campus or neighborhood</td>
+      <td align="" colspan="" rowspan="">Central Park</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">bearing</td>
+      <td align="" colspan="" rowspan="">xs:decimal</td>
+      <td align="" colspan="" rowspan="">GPS bearing (direction in which the entity is heading to reach its next waypoint), measured in decimal degrees relative to true north  [<a href="#nt-idm45094955392560">1</a>]</td>
+      <td align="" colspan="" rowspan=""> </td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">building</td>
+      <td align="" colspan="" rowspan="">xs:string</td>
+      <td align="" colspan="" rowspan="">A specific building on a street or in an area</td>
+      <td align="" colspan="" rowspan="">The Empire State Building</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">country</td>
+      <td align="" colspan="" rowspan="">xs:string</td>
+      <td align="" colspan="" rowspan="">The nation where the user is located</td>
+      <td align="" colspan="" rowspan="">United States</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">countrycode</td>
+      <td align="" colspan="" rowspan="">xs:string</td>
+      <td align="" colspan="" rowspan="">The ISO 3166 two-letter country code</td>
+      <td align="" colspan="" rowspan="">US</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">datum</td>
+      <td align="" colspan="" rowspan="">xs:string</td>
+      <td align="" colspan="" rowspan="">GPS datum  [<a href="#nt-idm45094955372960">2</a>]</td>
+      <td align="" colspan="" rowspan=""> </td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">description</td>
+      <td align="" colspan="" rowspan="">xs:string</td>
+      <td align="" colspan="" rowspan="">A natural-language name for or description of the location</td>
+      <td align="" colspan="" rowspan="">Bill's house</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">error</td>
+      <td align="" colspan="" rowspan="">xs:decimal</td>
+      <td align="" colspan="" rowspan="">Horizontal GPS error in arc minutes; this element is deprecated in favor of &lt;accuracy/&gt;</td>
+      <td align="" colspan="" rowspan="">290.8882087</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">floor</td>
+      <td align="" colspan="" rowspan="">xs:string</td>
+      <td align="" colspan="" rowspan="">A particular floor in a building</td>
+      <td align="" colspan="" rowspan="">102</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">lat</td>
+      <td align="" colspan="" rowspan="">xs:decimal</td>
+      <td align="" colspan="" rowspan="">Latitude in decimal degrees North</td>
+      <td align="" colspan="" rowspan="">39.75</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">locality</td>
+      <td align="" colspan="" rowspan="">xs:string</td>
+      <td align="" colspan="" rowspan="">A locality within the administrative region, such as a town or city</td>
+      <td align="" colspan="" rowspan="">New York City</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">lon</td>
+      <td align="" colspan="" rowspan="">xs:decimal</td>
+      <td align="" colspan="" rowspan="">Longitude in decimal degrees East</td>
+      <td align="" colspan="" rowspan="">-104.99</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">postalcode</td>
+      <td align="" colspan="" rowspan="">xs:string</td>
+      <td align="" colspan="" rowspan="">A code used for postal delivery</td>
+      <td align="" colspan="" rowspan="">10118</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">region</td>
+      <td align="" colspan="" rowspan="">xs:string</td>
+      <td align="" colspan="" rowspan="">An administrative region of the nation, such as a state or province</td>
+      <td align="" colspan="" rowspan="">New York</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">regioncode</td>
+      <td align="" colspan="" rowspan="">xs:string</td>
+      <td align="" colspan="" rowspan="">ISO 3166-2 region code (e.g., "FR-HDF" for Hauts-de-France in France)</td>
+      <td align="" colspan="" rowspan="">FR-HDF</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">room</td>
+      <td align="" colspan="" rowspan="">xs:string</td>
+      <td align="" colspan="" rowspan="">A particular room in a building</td>
+      <td align="" colspan="" rowspan="">Observatory</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">speed</td>
+      <td align="" colspan="" rowspan="">xs:decimal</td>
+      <td align="" colspan="" rowspan="">The speed at which the entity is moving, in meters per second</td>
+      <td align="" colspan="" rowspan="">52.69</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">street</td>
+      <td align="" colspan="" rowspan="">xs:string</td>
+      <td align="" colspan="" rowspan="">A thoroughfare within the locality, or a crossing of two thoroughfares</td>
+      <td align="" colspan="" rowspan="">350 Fifth Avenue / 34th and Broadway</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">text</td>
+      <td align="" colspan="" rowspan="">xs:string</td>
+      <td align="" colspan="" rowspan="">A catch-all element that captures any other information about the location</td>
+      <td align="" colspan="" rowspan="">Northwest corner of the lobby</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">timestamp</td>
+      <td align="" colspan="" rowspan="">xs:dateTime</td>
+      <td align="" colspan="" rowspan="">UTC timestamp specifying the moment when the reading was taken (MUST conform to the DateTime profile of <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0082.html">XMPP Date and Time Profiles (XEP-0082)</a></span>  [<a href="#nt-idm45094955301696">3</a>])</td>
+      <td align="" colspan="" rowspan="">2004-02-19T21:12Z</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">tzo</td>
+      <td align="" colspan="" rowspan="">xs:string</td>
+      <td align="" colspan="" rowspan="">The time zone offset from UTC for the current location (MUST adhere to the Time Zone Definition (TZD) specified in <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0082.html">XMPP Date and Time Profiles (XEP-0082)</a></span>  [<a href="#nt-idm45094955301696">3</a>])</td>
+      <td align="" colspan="" rowspan="">-07:00</td>
+    </tr>
+    <tr class="body">
+      <td align="" colspan="" rowspan="">uri</td>
+      <td align="" colspan="" rowspan="">xs:anyURI</td>
+      <td align="" colspan="" rowspan="">A URI or URL pointing to information about the location</td>
+      <td align="" colspan="" rowspan="">http://www.esbnyc.com/</td>
+    </tr>
+  </table></figure>
+  <p class="" style="">NOTE: The datatypes specified above are defined in <span class="ref" style=""><a href="http://www.w3.org/TR/xmlschema11-2/">XML Schema Part 2</a></span>  [<a href="#nt-idm45094955281808">4</a>].</p>
+<h2 id="transport">4.
+       Recommended Transport<a class="anchor-link" href="#transport"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <p class="" style="">Location information about human users SHOULD be communicated and transported by means of <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0060.html">Publish-Subscribe (XEP-0060)</a></span>  [<a href="#nt-idm45094955276592">5</a>] or the subset thereof specified in <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0163.html">Personal Eventing Protocol (XEP-0163)</a></span>  [<a href="#nt-idm45094955269200">6</a>] (the examples below assume that the user's XMPP server supports PEP, thus the publish request lacks a 'to' address and the notification message has a 'from' address of the user's bare JID).</p>
+  <p class="" style="">Although the XMPP publish-subscribe extension is the preferred means for transporting location information about human users, applications that do not involve human users (e.g., device tracking) MAY use other transport methods; however, because location information is not pure presence information and can change independently of network availability, it SHOULD NOT be provided as an extension to &lt;presence/&gt;.</p>
+  <div class="indent"><h3 id="usecases-pubsub">4.1 Entity publishes location via PEP<a class="anchor-link" href="#usecases-pubsub"><abbr title="Link to this point in the document">¶</abbr></a></h3>
+    <figure class="code-example" id="example-1"><figcaption><strong>Example 1.</strong> Entity publishes location<a class="anchor-link" href="#example-1"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;iq type='set' from='portia@merchantofvenice.lit/pda' id='publish1'&gt;
+  &lt;pubsub xmlns='http://jabber.org/protocol/pubsub'&gt;
+    &lt;publish node='http://jabber.org/protocol/geoloc'&gt;
+      &lt;item&gt;
+        &lt;geoloc xmlns='http://jabber.org/protocol/geoloc' xml:lang='en'&gt;
+          &lt;accuracy&gt;20&lt;/accuracy&gt;
+          &lt;country&gt;Italy&lt;/country&gt;
+          &lt;lat&gt;45.44&lt;/lat&gt;
+          &lt;locality&gt;Venice&lt;/locality&gt;
+          &lt;lon&gt;12.33&lt;/lon&gt;
+        &lt;/geoloc&gt;
+      &lt;/item&gt;
+    &lt;/publish&gt;
+  &lt;/pubsub&gt;
+&lt;/iq&gt;
+</pre></figure>
+    <figure class="code-example" id="example-2"><figcaption><strong>Example 2.</strong> Subscriber receives event with payload<a class="anchor-link" href="#example-2"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;message from='portia@merchantofvenice.lit'
+         to='bassanio@merchantofvenice.lit'&gt;
+  &lt;event xmlns='http://jabber.org/protocol/pubsub#event'&gt;
+    &lt;items node='http://jabber.org/protocol/geoloc'&gt;
+      &lt;item id='d81a52b8-0f9c-11dc-9bc8-001143d5d5db'&gt;
+        &lt;geoloc xmlns='http://jabber.org/protocol/geoloc' xml:lang='en'&gt;
+          &lt;accuracy&gt;20&lt;/accuracy&gt;
+          &lt;country&gt;Italy&lt;/country&gt;
+          &lt;lat&gt;45.44&lt;/lat&gt;
+          &lt;locality&gt;Venice&lt;/locality&gt;
+          &lt;lon&gt;12.33&lt;/lon&gt;
+        &lt;/geoloc&gt;
+      &lt;/item&gt;
+    &lt;/items&gt;
+  &lt;/event&gt;
+&lt;/message&gt;
+</pre></figure>
+    <p class="" style="">In order to indicate that the user is no longer publishing any location information, the user's client shall send an empty &lt;geoloc/&gt; element, which can be considered a "stop command" for geolocation:</p>
+    <figure class="code-example" id="example-3"><figcaption><strong>Example 3.</strong> User stops publishing geolocation information<a class="anchor-link" href="#example-3"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;iq from='portia@merchantofvenice.lit/pda'
+    id='publish2'
+    type='set'&gt;
+  &lt;pubsub xmlns='http://jabber.org/protocol/pubsub'&gt;
+    &lt;publish node='http://jabber.org/protocol/geoloc'&gt;
+      &lt;item&gt;
+        &lt;geoloc xmlns='http://jabber.org/protocol/geoloc'/&gt;
+      &lt;/item&gt;
+    &lt;/publish&gt;
+  &lt;/pubsub&gt;
+&lt;/iq&gt;
+</pre></figure>
+    <figure class="code-example" id="example-4"><figcaption><strong>Example 4.</strong> Subscriber receives empty event<a class="anchor-link" href="#example-4"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;message from='portia@merchantofvenice.lit'
+         to='bassanio@merchantofvenice.lit'&gt;
+  &lt;event xmlns='http://jabber.org/protocol/pubsub#event'&gt;
+    &lt;items node='http://jabber.org/protocol/geoloc'&gt;
+      &lt;item id='d81a52b8-0f9c-11dc-9bc8-001143d5d5db'&gt;
+        &lt;geoloc xmlns='http://jabber.org/protocol/geoloc'/&gt;
+      &lt;/item&gt;
+    &lt;/items&gt;
+  &lt;/event&gt;
+&lt;/message&gt;
+</pre></figure>
+  </div>
+<h2 id="impl">5.
+       Implementation Notes<a class="anchor-link" href="#impl"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <p class="" style="">Avoid "Mars probe" issues: as specified in Table 1, the units for &lt;lat/&gt; and &lt;lon/&gt; MUST be decimal degrees (where South and West are negative, North and East are positive), the units for &lt;alt/&gt; MUST be meters above or below sea level, and the units for &lt;accuracy/&gt; MUST be meters.  [<a href="#nt-idm45094955257168">7</a>]</p>
+  <p class="" style="">In applications where updates are sent whenever there is a certain distance change in location, those applications SHOULD account for time as well, to avoid rate-limiting when the user is (for example) on a jet plane. One possible way to do this would be to send updates at most once per minute of time (every time 60 seconds have elapsed).</p>
+  <p class="" style="">Inferences SHOULD NOT be made about accuracy from the number of digits specified in the location or altitude.</p>
+  <p class="" style="">Why the datum madness? See &lt;<a href="http://www.xmpp.org/extensions/gps_datum.html">http://www.xmpp.org/extensions/gps_datum.html</a>&gt; for an example.</p>
+  <p class="" style="">An entity can provide a GPS path by publishing a series of items (i.e., multiple pubsub events) with appropriate values of the &lt;timestamp/&gt; element.</p>
+<h2 id="mapping">6.
+       Mapping to Other Formats<a class="anchor-link" href="#mapping"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <p class="" style="">There are many XML data formats for physical location or address information. It is beyond the scope of this document to provide a mapping from the extension defined herein to every such format. However, it would be valuable to provide a mapping from the XMPP format to the formats used in other presence or extended presence protocols. The two main protocols of interest are:</p>
+  <ol start="" class="" style="">
+    <li class="" style=""><p class="" style="">The Wireless Village (now "IMPS") specifications for mobile instant messaging; these specifications define a presence attribute for address information as encapsulated in the IMPS "Address" element  [<a href="#nt-idm45094955246576">8</a>].</p></li>
+    <li class="" style=""><p class="" style="">The SIP-based SIMPLE specifications; in particular, the IETF's GEOPRIV Working Group has defined an extension to the IETF's <span class="ref" style=""><a href="http://tools.ietf.org/html/rfc3863">Presence Information Data Format (PIDF) </a></span>  [<a href="#nt-idm45094955240880">9</a>] for location information, as specified in <span class="ref" style=""><a href="http://tools.ietf.org/html/rfc4119">RFC 4119</a></span>  [<a href="#nt-idm45094955231376">10</a>] (also known as "PIDF-LO").</p></li>
+  </ol>
+  <p class="" style="">The following table also maps the format defined herein to the vCard XML format specified in <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0054.html">vcard-temp (XEP-0054)</a></span>  [<a href="#nt-idm45094955229248">11</a>].</p>
+  <figure class="table"><figcaption id="table-2"><strong>Table 2:</strong> Mapping XMPP Physical Location to IMPS, PIDF-LO, and vCard<a class="anchor-link" href="#table-2"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><table>
+    <tr class="body">
+      <th colspan="" rowspan="">XMPP</th>
+      <th colspan="" rowspan="">Wireless Village / IMPS</th>
+      <th colspan="" rowspan="">SIMPLE (PIDF-LO)</th>
+      <th colspan="" rowspan="">vCard XML</th>
+    </tr>
+    <tr class="body">
+      <td align="center" colspan="" rowspan="">&lt;country/&gt;</td>
+      <td align="center" colspan="" rowspan="">&lt;Country/&gt;</td>
+      <td align="center" colspan="" rowspan="">&lt;country/&gt;</td>
+      <td align="center" colspan="" rowspan="">&lt;CTRY/&gt;
+         [<a href="#nt-idm45094955218416">12</a>]
+      </td>
+    </tr>
+    <tr class="body">
+      <td align="center" colspan="" rowspan="">&lt;region/&gt;</td>
+      <td align="center" colspan="" rowspan="">--</td>
+      <td align="center" colspan="" rowspan="">&lt;A1/&gt; and/or &lt;A2/&gt;</td>
+      <td align="center" colspan="" rowspan="">&lt;REGION/&gt;</td>
+    </tr>
+    <tr class="body">
+      <td align="center" colspan="" rowspan="">&lt;locality/&gt;</td>
+      <td align="center" colspan="" rowspan="">&lt;City/&gt;</td>
+      <td align="center" colspan="" rowspan="">&lt;A3/&gt;</td>
+      <td align="center" colspan="" rowspan="">&lt;LOCALITY/&gt;</td>
+    </tr>
+    <tr class="body">
+      <td align="center" colspan="" rowspan="">&lt;area/&gt;</td>
+      <td align="center" colspan="" rowspan="">&lt;NamedArea/&gt;</td>
+      <td align="center" colspan="" rowspan="">&lt;A4/&gt; and/or &lt;A5/&gt;</td>
+      <td align="center" colspan="" rowspan="">--</td>
+    </tr>
+    <tr class="body">
+      <td align="center" colspan="" rowspan="">&lt;street/&gt;</td>
+      <td align="center" colspan="" rowspan="">&lt;Street/&gt;
+         [<a href="#nt-idm45094955199040">13</a>]
+      </td>
+      <td align="center" colspan="" rowspan="">&lt;A6/&gt;
+         [<a href="#nt-idm45094955196656">14</a>]
+      </td>
+      <td align="center" colspan="" rowspan="">&lt;STREET/&gt;</td>
+    </tr>
+    <tr class="body">
+      <td align="center" colspan="" rowspan="">&lt;building/&gt;</td>
+      <td align="center" colspan="" rowspan="">&lt;Building/&gt;</td>
+      <td align="center" colspan="" rowspan="">&lt;LMK/&gt;</td>
+      <td align="center" colspan="" rowspan="">--</td>
+    </tr>
+    <tr class="body">
+      <td align="center" colspan="" rowspan="">&lt;floor/&gt;</td>
+      <td align="center" colspan="" rowspan="">--</td>
+      <td align="center" colspan="" rowspan="">&lt;FLR/&gt;</td>
+      <td align="center" colspan="" rowspan="">--</td>
+    </tr>
+    <tr class="body">
+      <td align="center" colspan="" rowspan="">&lt;room/&gt;</td>
+      <td align="center" colspan="" rowspan="">--</td>
+      <td align="center" colspan="" rowspan="">--</td>
+      <td align="center" colspan="" rowspan="">--</td>
+    </tr>
+    <tr class="body">
+      <td align="center" colspan="" rowspan="">&lt;postalcode/&gt;</td>
+      <td align="center" colspan="" rowspan="">--</td>
+      <td align="center" colspan="" rowspan="">&lt;PC/&gt;</td>
+      <td align="center" colspan="" rowspan="">&lt;PCODE/&gt;</td>
+    </tr>
+    <tr class="body">
+      <td align="center" colspan="" rowspan="">&lt;text/&gt;</td>
+      <td align="center" colspan="" rowspan="">&lt;FreeTextLocation/&gt;</td>
+      <td align="center" colspan="" rowspan="">&lt;LOC/&gt;</td>
+      <td align="center" colspan="" rowspan="">&lt;EXTADR/&gt;</td>
+    </tr>
+    <tr class="body">
+      <td align="center" colspan="" rowspan="">&lt;accuracy/&gt;</td>
+      <td align="center" colspan="" rowspan="">&lt;Accuracy/&gt;
+         [<a href="#nt-idm45094955156768">15</a>]
+      </td>
+      <td align="center" colspan="" rowspan="">--</td>
+      <td align="center" colspan="" rowspan="">--</td>
+    </tr>
+    <tr class="body">
+      <td align="center" colspan="" rowspan="">--</td>
+      <td align="center" colspan="" rowspan="">--</td>
+      <td align="center" colspan="" rowspan="">&lt;NAM/&gt;
+         [<a href="#nt-idm45094955149440">16</a>]
+      </td>
+      <td align="center" colspan="" rowspan="">--</td>
+    </tr>
+  </table></figure>
+<h2 id="i18n">7.
+       Internationalization Considerations<a class="anchor-link" href="#i18n"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <p class="" style="">Because the character data contained in &lt;geoloc/&gt; child elements of type 'xs:string' is intended to be readable by humans, the &lt;geoloc/&gt; element SHOULD possess an 'xml:lang' attribute specifying the natural language of such character data.</p>
+<h2 id="security">8.
+       Security Considerations<a class="anchor-link" href="#security"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <p class="" style="">It is imperative to control access to location information, at least by default. Imagine that a stalker got unauthorized access to this information, with enough accuracy and timeliness to be able to find the target person. This scenario could lead to loss of life, so please take access control checks seriously. If an error is deliberately added to a location, the error SHOULD be the same for all receivers, to minimize the likelihood of triangulation. In the case of deliberate error, the &lt;accuracy/&gt; element SHOULD NOT be included.</p>
+<h2 id="iana">9.
+       IANA Considerations<a class="anchor-link" href="#iana"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <p class="" style="">This document requires no interaction with the <span class="ref" style=""><a href="http://www.iana.org/">Internet Assigned Numbers Authority (IANA)</a></span>  [<a href="#nt-idm45094955137248">17</a>].</p>
+<h2 id="registrar">10.
+       XMPP Registrar Considerations<a class="anchor-link" href="#registrar"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <div class="indent"><h3 id="registrar-ns">10.1 Protocol Namespaces<a class="anchor-link" href="#registrar-ns"><abbr title="Link to this point in the document">¶</abbr></a></h3>
+    <p class="" style="">The <span class="ref" style=""><a href="https://xmpp.org/registrar/">XMPP Registrar</a></span>  [<a href="#nt-idm45094955128624">18</a>] includes 'http://jabber.org/protocol/geoloc' to its registry of protocol namespaces.</p>
+  </div>
+<h2 id="schema">11.
+       XML Schema<a class="anchor-link" href="#schema"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <figure class="code"><figcaption></figcaption><pre class="prettyprint">
+&lt;?xml version='1.0' encoding='UTF-8'?&gt;
+
+&lt;xs:schema
+    xmlns:xs='http://www.w3.org/2001/XMLSchema'
+    targetNamespace='http://jabber.org/protocol/geoloc'
+    xmlns='http://jabber.org/protocol/geoloc'
+    elementFormDefault='qualified'&gt;
+
+  &lt;xs:annotation&gt;
+    &lt;xs:documentation&gt;
+      The protocol documented by this schema is defined in
+      XEP-0080: http://www.xmpp.org/extensions/xep-0080.html
+    &lt;/xs:documentation&gt;
+  &lt;/xs:annotation&gt;
+
+  &lt;xs:element name='geoloc'&gt;
+    &lt;xs:complexType&gt;
+      &lt;xs:sequence minOccurs='0'&gt;
+        &lt;xs:element name='accuracy' minOccurs='0' type='xs:decimal'/&gt;
+        &lt;xs:element name='alt' minOccurs='0' type='xs:decimal'/&gt;
+        &lt;xs:element name='altaccuracy' minOccurs='0' type='xs:decimal'/&gt;
+        &lt;xs:element name='area' minOccurs='0' type='xs:string'/&gt;
+        &lt;xs:element name='bearing' minOccurs='0' type='xs:decimal'/&gt;
+        &lt;xs:element name='building' minOccurs='0' type='xs:string'/&gt;
+        &lt;xs:element name='country' minOccurs='0' type='xs:string'/&gt;
+        &lt;xs:element name='countrycode' minOccurs='0' type='xs:string'/&gt;
+        &lt;xs:element name='datum' minOccurs='0' type='xs:string'/&gt;
+        &lt;xs:element name='description' minOccurs='0' type='xs:string'/&gt;
+        &lt;xs:element name='error' minOccurs='0' type='xs:decimal'/&gt;
+        &lt;xs:element name='floor' minOccurs='0' type='xs:string'/&gt;
+        &lt;xs:element name='lat' minOccurs='0' type='xs:decimal'/&gt;
+        &lt;xs:element name='locality' minOccurs='0' type='xs:string'/&gt;
+        &lt;xs:element name='lon' minOccurs='0' type='xs:decimal'/&gt;
+        &lt;xs:element name='postalcode' minOccurs='0' type='xs:string'/&gt;
+        &lt;xs:element name='region' minOccurs='0' type='xs:string'/&gt;
+        &lt;xs:element name='regioncode' minOccurs='0' type='xs:string'/&gt;
+        &lt;xs:element name='room' minOccurs='0' type='xs:string'/&gt;
+        &lt;xs:element name='speed' minOccurs='0' type='xs:decimal'/&gt;
+        &lt;xs:element name='street' minOccurs='0' type='xs:string'/&gt;
+        &lt;xs:element name='text' minOccurs='0' type='xs:string'/&gt;
+        &lt;xs:element name='timestamp' minOccurs='0' type='xs:dateTime'/&gt;
+        &lt;xs:element name='tzo' minOccurs='0' type='xs:string'/&gt;
+        &lt;xs:element name='uri' minOccurs='0' type='xs:anyURI'/&gt;
+      &lt;/xs:sequence&gt;
+      &lt;xs:attribute ref='xml:lang' use='optional'/&gt;
+    &lt;/xs:complexType&gt;
+  &lt;/xs:element&gt;
+
+&lt;/xs:schema&gt;
+</pre></figure>
+<hr><a name="appendices"></a><h2>Appendices</h2><h3 id="appendix-docinfo">Appendix A: Document Information<a class="anchor-link" href="#appendix-docinfo"><abbr title="Link to this point in the document">¶</abbr></a></h3><dl class="compact"><dt>Series</dt><dd><a href="https://xmpp.org/extensions/">XEP</a></dd><dt>Number</dt><dd>0080</dd><dt>Publisher</dt><dd><a href="/xsf/">XMPP Standards Foundation</a></dd><dt>Status</dt><dd><a href="https://xmpp.org/extensions/xep-0001.html#states-Draft">Stable</a></dd><dt>Type</dt><dd><a href="https://xmpp.org/extensions/xep-0001.html#types-Standards%20Track">Standards Track</a></dd><dt>Version</dt><dd>1.10.0</dd><dt>Last Updated</dt><dd>2025-06-13</dd><dt>Approving Body</dt><dd><a href="https://xmpp.org/council/">XMPP Council</a></dd><dt>Dependencies</dt><dd>XMPP Core, <a href="xep-0163.html">XEP-0163</a></dd><dt>Supersedes</dt><dd>None</dd><dt>Superseded By</dt><dd>None</dd><dt>Short Name</dt><dd>geoloc</dd><dt>Schema</dt><dd>
+        &lt;<a href="http://www.xmpp.org/schemas/geoloc.xsd">http://www.xmpp.org/schemas/geoloc.xsd</a>&gt;<br></dd><dt>Source Control</dt><dd><a class="standardsButton" href="https://github.com/xsf/xeps/blob/master/xep-0080.xml">HTML</a></dd></dl><p>
+          This document in other formats:
+          <a class="standardsButton" href="https://xmpp.org/extensions/xep-0080.xml">XML</a> 
+          <a class="standardsButton" href="https://xmpp.org/extensions/xep-0080.pdf">PDF</a></p><h3 id="appendix-authorinfo">Appendix B: Author Information<a class="anchor-link" href="#appendix-authorinfo"><abbr title="Link to this point in the document">¶</abbr></a></h3><h5>Joe Hildebrand</h5><dl class="compact"><dt>Email</dt><dd><a href="mailto:jhildebr@cisco.com">jhildebr@cisco.com</a></dd><dt>JabberID</dt><dd><a href="xmpp:hildjj@jabber.org">hildjj@jabber.org</a></dd></dl><h5>Peter Saint-Andre</h5><dl class="compact"><dt>Email</dt><dd><a href="mailto:stpeter@stpeter.im">stpeter@stpeter.im</a></dd><dt>JabberID</dt><dd><a href="xmpp:stpeter@jabber.org">stpeter@jabber.org</a></dd><dt>URI</dt><dd><a href="https://stpeter.im/">https://stpeter.im/</a></dd></dl><h3 id="appendix-legal">Appendix C: Legal Notices<a class="anchor-link" href="#appendix-legal"><abbr title="Link to this point in the document">¶</abbr></a></h3><div class="indent"><h4>Copyright</h4><p>This XMPP Extension Protocol is copyright © 1999 – 2024 by the <a href="https://xmpp.org/">XMPP Standards Foundation</a> (XSF).</p><h4>Permissions</h4><p>Permission is hereby granted, free of charge, to any person obtaining a copy of this specification (the "Specification"), to make use of the Specification without restriction, including without limitation the rights to implement the Specification in a software program, deploy the Specification in a network service, and copy, modify, merge, publish, translate, distribute, sublicense, or sell copies of the Specification, and to permit persons to whom the Specification is furnished to do so, subject to the condition that the foregoing copyright notice and this permission notice shall be included in all copies or substantial portions of the Specification. Unless separate permission is granted, modified works that are redistributed shall not contain misleading information regarding the authors, title, number, or publisher of the Specification, and shall not claim endorsement of the modified works by the authors, any organization or project to which the authors belong, or the XMPP Standards Foundation.</p><h4>Disclaimer of Warranty</h4><p class="box info">## NOTE WELL: This Specification is provided on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. ##</p><h4>Limitation of Liability</h4><p>In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall the XMPP Standards Foundation or any author of this Specification be liable for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising from, out of, or in connection with the Specification or the implementation, deployment, or other use of the Specification (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if the XMPP Standards Foundation or such author has been advised of the possibility of such damages.</p><h4>IPR Conformance</h4><p>This XMPP Extension Protocol has been contributed in full conformance with the XSF's Intellectual Property Rights Policy (a copy of which can be found at &lt;<a href="https://xmpp.org/about/xsf/ipr-policy">https://xmpp.org/about/xsf/ipr-policy</a>&gt; or obtained by writing to XMPP Standards Foundation, P.O. Box 787, Parker, CO 80134 USA).</p><h4>Visual Presentation</h4><p>The HTML representation (you are looking at) is maintained by the XSF. It is based on the <a href="http://yaml.de">YAML CSS Framework</a>, which is licensed under the terms of the <a href="https://creativecommons.org/licenses/by/2.0/">CC-BY-SA 2.0</a> license.</p></div><h3 id="appendix-xmpp">Appendix D: Relation to XMPP<a class="anchor-link" href="#appendix-xmpp"><abbr title="Link to this point in the document">¶</abbr></a></h3><p class="indent">The Extensible Messaging and Presence Protocol (XMPP) is defined in the XMPP Core (RFC 6120) and XMPP IM (RFC 6121) specifications contributed by the XMPP Standards Foundation to the Internet Standards Process, which is managed by the Internet Engineering Task Force in accordance with RFC 2026. Any protocol defined in this document has been developed outside the Internet Standards Process and is to be understood as an extension to XMPP rather than as an evolution, development, or modification of XMPP itself.</p><h3 id="appendix-discuss">Appendix E: Discussion Venue<a class="anchor-link" href="#appendix-discuss"><abbr title="Link to this point in the document">¶</abbr></a></h3><p class="indent">The primary venue for discussion of XMPP Extension Protocols is the &lt;<a href="https://mail.jabber.org/mailman/listinfo/standards">standards@xmpp.org</a>&gt; discussion list.</p><p class="indent">Discussion on other xmpp.org discussion lists might also be appropriate; see &lt;<a href="https://xmpp.org/community/">https://xmpp.org/community/</a>&gt; for a complete list.</p><p class="indent">Errata can be sent to &lt;<a href="mailto:editor@xmpp.org">editor@xmpp.org</a>&gt;.</p><h3 id="appendix-conformance">Appendix F: Requirements Conformance<a class="anchor-link" href="#appendix-conformance"><abbr title="Link to this point in the document">¶</abbr></a></h3><p class="indent">
+          The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
+          "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED",
+          "MAY", and "OPTIONAL" in this document are to be interpreted as
+          described in <a href="https://tools.ietf.org/rfc/bcp/bcp14.txt">BCP 14</a>
+          [<a href="https://www.ietf.org/rfc/rfc2119.txt">RFC2119</a>]
+          [<a href="https://tools.ietf.org/rfc/rfc8174.txt">RFC8174</a>] when,
+          and only when, they appear in all capitals, as shown here.
+        </p><h3 id="appendix-notes">Appendix G: Notes<a class="anchor-link" href="#appendix-notes"><abbr title="Link to this point in the document">¶</abbr></a></h3><div class="indent"><p><a name="nt-idm45094955392560">1</a>. It is the responsibility of the receiver to translate bearing into decimal degrees relative to magnetic north, if desired.</p><p><a name="nt-idm45094955372960">2</a>. If datum is not included, receiver MUST assume WGS84; receivers MUST implement WGS84; senders MAY use another datum, but it is not recommended.</p><p><a name="nt-idm45094955301696">3</a>. XEP-0082: XMPP Date and Time Profiles &lt;<a href="https://xmpp.org/extensions/xep-0082.html">https://xmpp.org/extensions/xep-0082.html</a>&gt;.</p><p><a name="nt-idm45094955281808">4</a>. XML Schema Part 2: Datatypes &lt;<a href="http://www.w3.org/TR/xmlschema11-2/">http://www.w3.org/TR/xmlschema11-2/</a>&gt;.</p><p><a name="nt-idm45094955276592">5</a>. XEP-0060: Publish-Subscribe &lt;<a href="https://xmpp.org/extensions/xep-0060.html">https://xmpp.org/extensions/xep-0060.html</a>&gt;.</p><p><a name="nt-idm45094955269200">6</a>. XEP-0163: Personal Eventing Protocol &lt;<a href="https://xmpp.org/extensions/xep-0163.html">https://xmpp.org/extensions/xep-0163.html</a>&gt;.</p><p><a name="nt-idm45094955257168">7</a>. The &lt;accuracy/&gt; element obsoletes the older &lt;error/&gt; element, which specified units of arc minutes intead of meters.</p><p><a name="nt-idm45094955246576">8</a>. The Wireless Village Initiative: Presence Attributes v1.1 (WV-029); for further information, visit &lt;<a href="http://www.openmobilealliance.org/tech/affiliates/wv/wvindex.html">http://www.openmobilealliance.org/tech/affiliates/wv/wvindex.html</a>&gt;.</p><p><a name="nt-idm45094955240880">9</a>. RFC 3863: Presence Information Data Format (PIDF) &lt;<a href="http://tools.ietf.org/html/rfc3863">http://tools.ietf.org/html/rfc3863</a>&gt;.</p><p><a name="nt-idm45094955231376">10</a>. RFC 4119: A Presence-based GEOPRIV Location Object Format &lt;<a href="http://tools.ietf.org/html/rfc4119">http://tools.ietf.org/html/rfc4119</a>&gt;.</p><p><a name="nt-idm45094955229248">11</a>. XEP-0054: vcard-temp &lt;<a href="https://xmpp.org/extensions/xep-0054.html">https://xmpp.org/extensions/xep-0054.html</a>&gt;.</p><p><a name="nt-idm45094955218416">12</a>. As noted in XEP-0054, the XML vCard format defined in draft-dawson-vcard-xml-dtd-01 specified a &lt;COUNTRY/&gt; element rather than a &lt;CTRY/&gt; element; refer to XEP-0054 for details.</p><p><a name="nt-idm45094955199040">13</a>. The IMPS specification also enables one to define an intersection (e.g., "Broadway and 34th Street") as the combination of a &lt;Crossing1/&gt; element (e.g., "Broadway") and a &lt;Crossing2/&gt; element (e.g., "34th Street"). To map from IMPS to XMPP, an application SHOULD map such a combination to one XMPP &lt;street/&gt; element.</p><p><a name="nt-idm45094955196656">14</a>. The PIDF-LO format provides information elements for much more granular control over a traditional street address; in PIDF-LO the &lt;A6/&gt; element is the street name only, and further information is provided in distinct elements for a leading street direction (e.g., "N"), trailing street suffix (e.g., "SW"), street suffix (e.g., "Avenue"), house number (e.g., "909"), and house number suffix (e.g., "1/2"). To map from PIDF-LO to XMPP, an application SHOULD construct the complete street address from the PIDF-LO elements (&lt;A6/&gt;, &lt;PRD/&gt;, &lt;POD/&gt;, &lt;STS/&gt;, &lt;HNO/&gt;, and &lt;HNS/&gt;) and map the result to one XMPP &lt;street/&gt; element.</p><p><a name="nt-idm45094955156768">15</a>. This element specifies accuracy in meters. When mapping from IMPS to XMPP, the IMPS &lt;Accuracy/&gt; element SHOULD be mapped to the XMPP &lt;accuracy/&gt; element (which specifies accuracy in meters), not the deprecated &lt;error/&gt; element (which specified accuracy in arc minutes).</p><p><a name="nt-idm45094955149440">16</a>. This element provides a name for the location, e.g., a certain store in a building. This SHOULD be mapped to the XMPP &lt;text/&gt; element.</p><p><a name="nt-idm45094955137248">17</a>. The Internet Assigned Numbers Authority (IANA) is the central coordinator for the assignment of unique parameter values for Internet protocols, such as port numbers and URI schemes. For further information, see &lt;<a href="http://www.iana.org/">http://www.iana.org/</a>&gt;.</p><p><a name="nt-idm45094955128624">18</a>. The XMPP Registrar maintains a list of reserved protocol namespaces as well as registries of parameters used in the context of XMPP extension protocols approved by the XMPP Standards Foundation. For further information, see &lt;<a href="https://xmpp.org/registrar/">https://xmpp.org/registrar/</a>&gt;.</p></div><h3 id="appendix-revs">Appendix H: Revision History<a class="anchor-link" href="#appendix-revs"><abbr title="Link to this point in the document">¶</abbr></a></h3><p>Note: Older versions of this specification might be available at <a href="https://xmpp.org/extensions/attic/">https://xmpp.org/extensions/attic/</a></p><ol class="revision-history"><li id="revision-history-v1.10.0"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0080-1.10.0.html">1.10.0</a> (2025-06-13)<a class="anchor-link" href="#revision-history-v1.10.0"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Added &lt;regioncode/&gt; element.</p><div class="revision-author">jp</div></li><li id="revision-history-v1.9"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0080-1.9.html">1.9</a> (2015-12-01)<a class="anchor-link" href="#revision-history-v1.9"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Added &lt;altaccuracy/&gt; element.</p><div class="revision-author">ls</div></li><li id="revision-history-v1.8"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0080-1.8.html">1.8</a> (2014-05-07)<a class="anchor-link" href="#revision-history-v1.8"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Added &lt;tzo/&gt; element.</p><div class="revision-author">ls</div></li><li id="revision-history-v1.7"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0080-1.7.html">1.7</a> (2009-09-15)<a class="anchor-link" href="#revision-history-v1.7"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Added &lt;countrycode/&gt; element.</p><div class="revision-author">psa</div></li><li id="revision-history-v1.6"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0080-1.6.html">1.6</a> (2008-10-29)<a class="anchor-link" href="#revision-history-v1.6"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Allowed empty geoloc element to signify a pause in publishing; added &lt;accuracy/&gt; element and deprecated &lt;error/&gt; element to change horizontal GPS error from arc minutes to meters, consistent with IMPS and other formats.</p><div class="revision-author">psa/jjh</div></li><li id="revision-history-v1.5"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0080-1.5.html">1.5</a> (2008-01-30)<a class="anchor-link" href="#revision-history-v1.5"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Added speed element.</p><div class="revision-author">jjh/psa</div></li><li id="revision-history-v1.4"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0080-1.4.html">1.4</a> (2007-07-16)<a class="anchor-link" href="#revision-history-v1.4"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Renamed to User Location; corrected pubsub examples; recommended pubsub/PEP as transport for location information about human users; added uri element.</p><div class="revision-author">psa</div></li><li id="revision-history-v1.3"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0080-1.3.html">1.3</a> (2006-08-21)<a class="anchor-link" href="#revision-history-v1.3"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Folded in civil location from XEP-0112.</p><div class="revision-author">psa</div></li><li id="revision-history-v1.2"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0080-1.2.html">1.2</a> (2005-05-12)<a class="anchor-link" href="#revision-history-v1.2"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Changed xs:string to xs:decimal for bearing and specified that bearing is to be interpreted as decimal degrees relative to true north.</p><div class="revision-author">psa</div></li><li id="revision-history-v1.1"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0080-1.1.html">1.1</a> (2004-10-29)<a class="anchor-link" href="#revision-history-v1.1"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Changed xs:int to xs:decimal for altitude; changed MUST NOT to SHOULD NOT regarding inferences about accuracy.</p><div class="revision-author">psa</div></li><li id="revision-history-v1.0"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0080-1.0.html">1.0</a> (2004-10-12)<a class="anchor-link" href="#revision-history-v1.0"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Per a vote of the Jabber Council, advanced status to Draft; also added internationalization considerations and linked to an archived version of the GPS datum example.</p><div class="revision-author">psa</div></li><li id="revision-history-v0.9"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0080-0.9.html">0.9</a> (2004-10-12)<a class="anchor-link" href="#revision-history-v0.9"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Clarified several points in the implementation notes.</p><div class="revision-author">psa</div></li><li id="revision-history-v0.8"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0080-0.8.html">0.8</a> (2004-09-15)<a class="anchor-link" href="#revision-history-v0.8"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Specified error flow for IQ example.</p><div class="revision-author">psa</div></li><li id="revision-history-v0.7"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0080-0.7.html">0.7</a> (2004-04-25)<a class="anchor-link" href="#revision-history-v0.7"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Corrected several errors; added reference to XEP-0033.</p><div class="revision-author">psa</div></li><li id="revision-history-v0.6"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0080-0.6.html">0.6</a> (2004-02-19)<a class="anchor-link" href="#revision-history-v0.6"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Reverted from infobits to geoloc elements; moved physical address protocol back to XEP-0112.</p><div class="revision-author">psa</div></li><li id="revision-history-v0.5"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0080-0.5.html">0.5</a> (2003-12-16)<a class="anchor-link" href="#revision-history-v0.5"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Converted to use of infobits.</p><div class="revision-author">psa</div></li><li id="revision-history-v0.4"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0080-0.4.html">0.4</a> (2003-09-08)<a class="anchor-link" href="#revision-history-v0.4"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Merged in contents of XEP-0112.</p><div class="revision-author">psa</div></li><li id="revision-history-v0.3"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0080-0.3.html">0.3</a> (2003-08-21)<a class="anchor-link" href="#revision-history-v0.3"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Changed protocol name from 'location' to 'geoloc'.</p><div class="revision-author">psa</div></li><li id="revision-history-v0.2"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0080-0.2.html">0.2</a> (2003-07-29)<a class="anchor-link" href="#revision-history-v0.2"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Incorporated Standards list feedback; changed document type to Informational.</p><div class="revision-author">psa</div></li><li id="revision-history-v0.1"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0080-0.1.html">0.1</a> (2003-04-15)<a class="anchor-link" href="#revision-history-v0.1"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Initial version.</p><div class="revision-author">jjh</div></li></ol><h3 id="appendix-biblatex">Appendix I: Bib(La)TeX Entry</h3><pre>
+@report{hildebrand2003geoloc,
+  title = {User Location},
+  author = {Hildebrand, Joe and Saint-Andre, Peter},
+  type = {XEP},
+  number = {0080},
+  version = {1.10.0},
+  institution = {XMPP Standards Foundation},
+  url = {https://xmpp.org/extensions/xep-0080.html},
+  date = {2003-04-15/2025-06-13},
+}</pre><p>END</p></body></html>

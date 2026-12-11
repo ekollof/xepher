@@ -1,0 +1,38 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, version 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+#pragma once
+
+#include <string_view>
+
+#include "node.hh"
+
+namespace stanza {
+
+    /* User Location (XEP-0080) — <geoloc> payload builder for PEP publish.
+     * An empty <geoloc/> element is the "stop publishing" signal (§4). */
+    struct xep0080 {
+
+        struct geoloc : virtual public spec {
+            geoloc() : spec("geoloc") {
+                xmlns<jabber_org::protocol::geoloc>();
+            }
+
+            geoloc& lat(std::string_view v) { return add_child_text("lat", v); }
+            geoloc& lon(std::string_view v) { return add_child_text("lon", v); }
+            geoloc& text(std::string_view v) { return add_child_text("text", v); }
+            geoloc& timestamp(std::string_view v) { return add_child_text("timestamp", v); }
+
+        private:
+            geoloc& add_child_text(std::string_view name, std::string_view v) {
+                struct el : virtual public spec {
+                    el(std::string_view n, std::string_view t) : spec(n) { text(t); }
+                };
+                child(el{name, v});
+                return *this;
+            }
+        };
+    };
+
+} // namespace stanza
