@@ -5532,3 +5532,39 @@ TEST_CASE("XEP-0080 sensor and area fields build and parse")
     CHECK(loc->uri == "http://www.esbnyc.com/");
 }
 
+TEST_CASE("XEP-0448 encrypted share collects all sources in order")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    xmpp_stanza_t *enc = xmpp_stanza_new_from_string(
+        env.ctx,
+        "<message xmlns='jabber:client' type='chat'>"
+        "<file-sharing xmlns='urn:xmpp:sfs:0'>"
+        "<file xmlns='urn:xmpp:file:metadata:0'><name>secret.bin</name></file>"
+        "<sources>"
+        "<encrypted xmlns='urn:xmpp:esfs:0'"
+        " cipher='urn:xmpp:ciphers:aes-256-gcm-nopadding:0'>"
+        "<key>a2V5</key><iv>aXY=</iv>"
+        "<sources>"
+        "<url-data target='https://one.example/ct.bin'/>"
+        "<url-data target='https://two.example/ct.bin'/>"
+        "<url-data target='https://one.example/ct.bin'/>"
+        "</sources>"
+        "</encrypted>"
+        "</sources>"
+        "</file-sharing>"
+        "</message>");
+    REQUIRE(enc != nullptr);
+
+    auto shares = xmpp::collect_sfs_shares(xmpp::StanzaView(enc));
+    xmpp_stanza_release(enc);
+    REQUIRE(shares.size() == 1);
+    REQUIRE(shares[0].encrypted.has_value());
+    const auto &e = *shares[0].encrypted;
+    CHECK(e.ciphertext_url == "https://one.example/ct.bin");
+    REQUIRE(e.ciphertext_urls.size() == 2); // duplicate removed
+    CHECK(e.ciphertext_urls[0] == "https://one.example/ct.bin");
+    CHECK(e.ciphertext_urls[1] == "https://two.example/ct.bin");
+}
+

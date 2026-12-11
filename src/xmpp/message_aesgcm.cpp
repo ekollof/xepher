@@ -166,6 +166,7 @@ std::optional<EncryptedMediaShare> parse_aesgcm_body_share(const std::string_vie
 
     EncryptedMediaShare share;
     share.ciphertext_url = fmt::format("https://{}", host_path);
+    share.ciphertext_urls = {share.ciphertext_url};
     share.iv_b64 = iv_b64;
     share.key_b64 = key_b64;
     share.meta.name = filename_from_https_url(share.ciphertext_url);

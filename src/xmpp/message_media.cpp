@@ -4,6 +4,8 @@
 
 #include "message_media.hh"
 
+#include <algorithm>
+
 #include <fmt/core.h>
 #include <weechat/weechat-plugin.h>
 
@@ -49,6 +51,27 @@ namespace {
     return std::nullopt;
 }
 
+// All source URLs in document order, duplicates removed.
+[[nodiscard]] std::vector<std::string> urls_from_sources(StanzaView sources)
+{
+    std::vector<std::string> out;
+    if (!sources.valid())
+        return out;
+    for (StanzaView src : sources)
+    {
+        const auto src_ns = src.xmlns();
+        const std::string_view src_name = src.name();
+        std::string url;
+        if (src_name == "reference" && src_ns && *src_ns == k_reference_ns)
+            url = src.attr_string("uri");
+        else if (src_name == "url-data")
+            url = src.attr_string("target");
+        if (!url.empty() && !std::ranges::contains(out, url))
+            out.push_back(std::move(url));
+    }
+    return out;
+}
+
 [[nodiscard]] std::optional<EncryptedMediaShare> parse_esfs_encrypted_source(
     StanzaView encrypted_elem, const FileMetadata &meta)
 {
@@ -62,8 +85,9 @@ namespace {
     share.iv_b64 = encrypted_elem.child("iv").text();
 
     const StanzaView inner_sources = encrypted_elem.child("sources");
-    if (auto url = first_url_from_sources(inner_sources))
-        share.ciphertext_url = *url;
+    share.ciphertext_urls = urls_from_sources(inner_sources);
+    if (!share.ciphertext_urls.empty())
+        share.ciphertext_url = share.ciphertext_urls.front();
 
     if (share.key_b64.empty() || share.iv_b64.empty() || share.ciphertext_url.empty())
         return std::nullopt;

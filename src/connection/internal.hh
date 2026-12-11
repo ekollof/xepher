@@ -159,7 +159,8 @@ void shutdown_async_workers();
 // ── XEP-0448 Encrypted File Sharing download context ─────────────────────────
 struct esfs_download_ctx {
     // Inputs (set before thread starts)
-    std::string cipher_url;   // HTTPS ciphertext URL — used for in-flight dedup
+    std::string cipher_url;   // HTTPS ciphertext URL (first source) — in-flight dedup key
+    std::vector<std::string> cipher_urls; // all sources, tried in order
     std::string filename;
     std::string key_b64;
     std::string iv_b64;
@@ -187,11 +188,11 @@ struct esfs_download_ctx {
 extern std::list<esfs_download_ctx> g_esfs_downloads;
 
 // Called from message_handler when an encrypted SFS source is detected.
-// cipher_url  — the HTTPS URL of the ciphertext (used for in-flight dedup)
+// cipher_urls — HTTPS ciphertext sources, tried in order (first used for dedup)
 // channel_jid — bare JID of the conversation (LMDB dedup key prefix)
 // stable_id   — best stable message identifier: stanza_id ?? origin_id ?? msg id
 // account_ptr — owning account (for LMDB store on success)
-void esfs_start_download(std::string_view cipher_url,
+void esfs_start_download(std::span<const std::string> cipher_urls,
                          std::string_view filename,
                          std::string_view key_b64,
                          std::string_view iv_b64,
@@ -203,7 +204,7 @@ void esfs_start_download(std::string_view cipher_url,
 
 // Synchronous ESFS download/decrypt for MAM replay (blocks until complete).
 [[nodiscard]] std::expected<std::string, std::string>
-esfs_download_sync(std::string_view cipher_url,
+esfs_download_sync(std::span<const std::string> cipher_urls,
                    std::string_view filename,
                    std::string_view key_b64,
                    std::string_view iv_b64,

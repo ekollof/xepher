@@ -316,6 +316,17 @@ esfs_run_download_decrypt(esfs_download_ctx &ctx, std::string_view downloads_dir
                                            key_bytes->size(), iv_bytes->size()));
     }
 
+    // Try each source in order until one downloads, decrypts (GCM tag) and
+    // verifies against the sender-declared plaintext hashes.
+    const std::vector<std::string> urls =
+        ctx.cipher_urls.empty() ? std::vector<std::string>{ctx.cipher_url}
+                                 : ctx.cipher_urls;
+    std::string last_error;
+    std::vector<unsigned char> plaintext;
+    bool got_plaintext = false;
+    for (const auto &url : urls)
+    {
+        auto attempt = [&]() -> std::expected<std::vector<unsigned char>, std::string> {
     std::vector<unsigned char> ciphertext;
     {
         CURL *curl = curl_easy_init();
@@ -323,7 +334,7 @@ esfs_run_download_decrypt(esfs_download_ctx &ctx, std::string_view downloads_dir
             return std::unexpected("esfs: curl_easy_init failed");
 
         curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
-        curl_easy_setopt(curl, CURLOPT_URL, ctx.cipher_url.c_str());
+        curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, esfs_curl_write_cb);
         curl_easy_setopt(curl, CURLOPT_WRITEDATA, &ciphertext);
         curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
@@ -395,6 +406,25 @@ esfs_run_download_decrypt(esfs_download_ctx &ctx, std::string_view downloads_dir
             return std::unexpected(fmt::format(
                 "esfs: {} hash mismatch (integrity check failed)", h.algo));
     }
+
+            return plaintext;
+        };
+        if (auto pt = attempt(); pt)
+        {
+            plaintext = std::move(*pt);
+            got_plaintext = true;
+            break;
+        }
+        else
+            last_error = pt.error();
+    }
+    if (!got_plaintext)
+    {
+        return std::unexpected(fmt::format(
+            "{} (tried {} source{})", last_error, urls.size(),
+            urls.size() == 1 ? "" : "s"));
+    }
+    const size_t pt_len = plaintext.size();
 
     std::string safe_name = ctx.filename;
     std::ranges::for_each(safe_name, [](char &c){ if (c == '/' || c == '\0') c = '_'; });
@@ -480,7 +510,7 @@ static int esfs_download_cb(const void *pointer, void *data, int fd)
     return WEECHAT_RC_OK;
 }
 
-void esfs_start_download(std::string_view cipher_url,
+void esfs_start_download(std::span<const std::string> cipher_urls,
                          std::string_view filename,
                          std::string_view key_b64,
                          std::string_view iv_b64,
@@ -490,10 +520,12 @@ void esfs_start_download(std::string_view cipher_url,
                          std::string_view stable_id,
                          const std::vector<::xmpp::FileHash> &hashes)
 {
-    // Layer 1: in-flight dedup — same cipher_url already being downloaded this session.
+    if (cipher_urls.empty())
+        return;
+    // Layer 1: in-flight dedup — same first source already being downloaded.
     bool already_inflight = std::ranges::any_of(g_esfs_downloads,
                                         [&](const esfs_download_ctx &c) {
-                                            return c.cipher_url == cipher_url;
+                                            return c.cipher_url == cipher_urls.front();
                                         });
     if (already_inflight)
         return;
@@ -507,7 +539,8 @@ void esfs_start_download(std::string_view cipher_url,
 
     g_esfs_downloads.push_back({});
     esfs_download_ctx &ctx = g_esfs_downloads.back();
-    ctx.cipher_url    = std::string(cipher_url);
+    ctx.cipher_url    = cipher_urls.front();
+    ctx.cipher_urls   = {cipher_urls.begin(), cipher_urls.end()};
     ctx.filename      = std::string(filename);
     ctx.key_b64       = std::string(key_b64);
     ctx.iv_b64        = std::string(iv_b64);
@@ -541,7 +574,7 @@ void esfs_start_download(std::string_view cipher_url,
 }
 
 std::expected<std::string, std::string>
-esfs_download_sync(std::string_view cipher_url,
+esfs_download_sync(std::span<const std::string> cipher_urls,
                    std::string_view filename,
                    std::string_view key_b64,
                    std::string_view iv_b64,
@@ -550,7 +583,7 @@ esfs_download_sync(std::string_view cipher_url,
                    std::string_view stable_id,
                    const std::vector<::xmpp::FileHash> &hashes)
 {
-    if (!account_ptr || cipher_url.empty())
+    if (!account_ptr || cipher_urls.empty())
         return std::unexpected("invalid esfs sync args");
 
     if (!channel_jid.empty() && !stable_id.empty())
@@ -560,7 +593,8 @@ esfs_download_sync(std::string_view cipher_url,
     }
 
     esfs_download_ctx ctx;
-    ctx.cipher_url  = std::string(cipher_url);
+    ctx.cipher_url  = cipher_urls.front();
+    ctx.cipher_urls = {cipher_urls.begin(), cipher_urls.end()};
     ctx.filename    = std::string(filename);
     ctx.key_b64     = std::string(key_b64);
     ctx.iv_b64      = std::string(iv_b64);

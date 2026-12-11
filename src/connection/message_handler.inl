@@ -1968,7 +1968,7 @@ message_handler_after_omemo:
                 if (is_mam_replay)
                 {
                     if (auto path = esfs_download_sync(
-                            enc.ciphertext_url, enc.meta.name, enc.key_b64, enc.iv_b64,
+                            enc.ciphertext_urls, enc.meta.name, enc.key_b64, enc.iv_b64,
                             &account, esfs_channel_jid, esfs_stable_id, enc.meta.hashes))
                     {
                         sims_suffix += ::xmpp::format_encrypted_file_saved_suffix(
@@ -1984,7 +1984,7 @@ message_handler_after_omemo:
                 }
                 else
                 {
-                    esfs_start_download(enc.ciphertext_url, enc.meta.name, enc.key_b64, enc.iv_b64,
+                    esfs_start_download(enc.ciphertext_urls, enc.meta.name, enc.key_b64, enc.iv_b64,
                                         channel ? channel->buffer : account.buffer,
                                         &account, esfs_channel_jid, esfs_stable_id, enc.meta.hashes);
                     sims_suffix += ::xmpp::format_encrypted_file_suffix(

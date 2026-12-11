@@ -48,7 +48,8 @@ struct PlainMediaShare {
 
 struct EncryptedMediaShare {
     FileMetadata meta;
-    std::string ciphertext_url;
+    std::string ciphertext_url;                    // first source (compat)
+    std::vector<std::string> ciphertext_urls;      // all sources, in order
     std::string key_b64;
     std::string iv_b64;
 };
