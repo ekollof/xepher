@@ -580,6 +580,15 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
     0, "xmpp_presence,notify_none,no_trigger", msg);
                     }
                     break;
+                case 333: // §11.1: [presence | Removal from room]: removed by the service because of a technical problem
+                    saw_removal_status = true;
+                    if (channel)
+                    {
+                        std::string msg = fmt::format("[!]\t{}Removed by service (error)", weechat::RuntimePort::default_runtime().xmpp_color("gray").c_str());
+                        weechat::UiPort::for_buffer(channel->buffer)->printf_date_tags(
+    0, "xmpp_presence,notify_none,no_trigger", msg);
+                    }
+                    break;
                 default:
                     break;
             }
