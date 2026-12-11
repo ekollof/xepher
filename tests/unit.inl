@@ -5393,3 +5393,56 @@ TEST_CASE("XEP-0492 notify elements specificity and preservation")
     CHECK(bare_xml.contains("<never/>"));
 }
 
+TEST_CASE("XEP-0158 registration captcha BoB materialization")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    xmpp_stanza_t *query = xmpp_stanza_new_from_string(
+        env.ctx,
+        "<query xmlns='jabber:iq:register'>"
+        "<x xmlns='jabber:x:data' type='form'>"
+        "<field var='FORM_TYPE' type='hidden'>"
+        "<value>jabber:iq:register</value></field>"
+        "<field var='challenge' type='hidden'>"
+        "<value>test-chal-1</value></field>"
+        "<field var='username' type='text-single' required='required'/>"
+        "<field var='password' type='text-private' required='required'/>"
+        "<field var='ocr' type='text-single' label='Enter the text you see'>"
+        "<media xmlns='urn:xmpp:media-element' height='80' width='290'>"
+        "<uri type='image/png'>cid:sha1+abc@bob.xmpp.org</uri>"
+        "</media></field>"
+        "</x>"
+        "<data xmlns='urn:xmpp:bob' cid='sha1+abc@bob.xmpp.org' "
+        "type='image/png'>UE5HREFUQQ==</data>"
+        "</query>");
+    REQUIRE(query != nullptr);
+
+    auto form = xmpp::registration_form(
+        xmpp::StanzaView(query), "alice", "secret");
+    xmpp_stanza_release(query);
+    REQUIRE(form.has_value());
+
+    const auto ocr = std::ranges::find(form->fields, "ocr",
+                                       &xmpp::data_form_field::var);
+    REQUIRE(ocr != form->fields.end());
+    // cid: URI replaced by the materialized temp file with decoded bytes.
+    CHECK(ocr->media_uri.starts_with(
+        std::filesystem::temp_directory_path().string()));
+    CHECK(ocr->media_uri.ends_with(".png"));
+    std::ifstream in(ocr->media_uri, std::ios::binary);
+    REQUIRE(in.good());
+    const std::string bytes((std::istreambuf_iterator<char>(in)),
+                            std::istreambuf_iterator<char>());
+    CHECK(bytes == "PNGDATA");
+    std::error_code ec;
+    std::filesystem::remove(ocr->media_uri, ec);
+
+    // Username/password prefill still applied alongside the challenge.
+    const auto user = std::ranges::find(form->fields, "username",
+                                        &xmpp::data_form_field::var);
+    REQUIRE(user != form->fields.end());
+    REQUIRE(user->values.size() == 1);
+    CHECK(user->values.front() == "alice");
+}
+

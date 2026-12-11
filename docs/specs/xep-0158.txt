@@ -1,0 +1,783 @@
+<!DOCTYPE html SYSTEM "about:legacy-compat">
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><title>XEP-0158: CAPTCHA Forms</title><style type="text/css">
+/* don't mind this hack */
+nav#toc h2:before {
+display: none;
+content: "XEP-0158";
+}
+        </style><link rel="stylesheet" type="text/css" href="xmpp.css"><link href="prettify.css" type="text/css" rel="stylesheet"><link rel="shortcut icon" type="image/x-icon" href="/favicon.ico"><script type="text/javascript" src="prettify.js"></script><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="title" content="XEP-0158: CAPTCHA Forms"><meta name="description" content="This document specifies an XMPP protocol extension that entities may use to discover whether the sender of an XML stanza is a human user or a robot."><meta name="DC.Title" content="CAPTCHA Forms"><meta name="DC.Creator" content="Ian Paterson"><meta name="DC.Creator" content="Peter Saint-Andre"><meta name="DC.Description" content="This document specifies an XMPP protocol extension that entities may use to discover whether the sender of an XML stanza is a human user or a robot."><meta name="DC.Publisher" content="XMPP Standards Foundation"><meta name="DC.Contributor" content="XMPP Extensions Editor"><meta name="DC.Date" content="2019-11-07"><meta name="DC.Type" content="XMPP Extension Protocol"><meta name="DC.Format" content="XHTML"><meta name="DC.Identifier" content="XEP-0158"><meta name="DC.Language" content="en"><meta name="DC.Rights" content="This XMPP Extension Protocol is copyright © 1999 – 2024 by the XMPP Standards Foundation (XSF)."><meta property="og:type" content="website"><meta property="og:url" content="https://xmpp.org/extensions/xep-0158.html"><meta property="og:title" content="XEP-0158: CAPTCHA Forms"><meta property="og:description" content="This document specifies an XMPP protocol extension that entities may use to discover whether the sender of an XML stanza is a human user or a robot."><meta property="og:image" content="https://xmpp.org/images/logos/xmpp-logo-text-banner.jpg"><meta property="og:image:alt" content="XMPP (Extensible Messaging and Presence Protocol) Logo"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary"><meta name="twitter:url" content="https://xmpp.org/extensions/xep-0158.html"><meta name="twitter:title" content="XEP-0158: CAPTCHA Forms"><meta name="twitter:description" content="This document specifies an XMPP protocol extension that entities may use to discover whether the sender of an XML stanza is a human user or a robot."><meta name="twitter:image" content="https://xmpp.org/images/logos/xmpp-logo-text-banner.jpg"></head><body onload="prettyPrint()"><h1>XEP-0158: CAPTCHA Forms</h1><div class="docmeta-wrap"><dl id="docmeta" class="compact"><dt>Abstract</dt><dd>This document specifies an XMPP protocol extension that entities may use to discover whether the sender of an XML stanza is a human user or a robot.</dd><dt>Authors</dt><dd><ul class="authors"><li>Ian Paterson</li><li>Peter Saint-Andre</li></ul></dd><dt>Copyright</dt><dd>© 2005 – 2019 XMPP Standards Foundation. <a href="#appendix-legal">SEE LEGAL NOTICES</a>.</dd><dt>Status</dt><dd><p>Stable</p><div id="status-notice" class="draft standards track">NOTICE: The protocol defined herein is a <strong>Stable Standard</strong> of the XMPP Standards Foundation. Implementations are encouraged and the protocol is appropriate for deployment in production systems, but some changes to the protocol are possible before it becomes a Final Standard.</div></dd><dt>Type</dt><dd>Standards Track</dd><dt>Version</dt><dd>1.0.1 (2019-11-07)</dd></dl><div class="timeline-wrap"><div class="timeline-head">Document Lifecycle</div><ol class="timeline"><li>Experimental</li><li>Proposed</li><li class="current">Stable</li><li>Final</li></ol></div></div><nav id="toc"><a href="#top"><h2>Table of Contents</h2></a><ol class="toc"><li><a href="#intro">Introduction</a></li><li><a href="#require">Requirements</a><ol><li><a href="#require-extend">Extensibility</a></li><li><a href="#require-variety">Variety</a></li></ol></li><li><a href="#protocol">Protocol</a><ol><li><a href="#protocol-simple">Simple Challenge</a><ol><li><a href="#protocol-trigger">Triggering Stanza</a></li><li><a href="#protocol-challenge">Challenge Stanza</a></li><li><a href="#protocol-response">Response Stanza</a></li><li><a href="#protocol-result">Result Stanza</a></li></ol></li><li><a href="#protocol-multiple">Multiple Challenges</a></li></ol></li><li><a href="#register">Extended In-Band Registration</a></li><li><a href="#muc">Multi-User Chat</a></li><li><a href="#challenge">Challenge Types</a><ol><li><a href="#challenge-intro">Introduction</a></li><li><a href="#challenge-hashcash">SHA-256 Hashcash</a></li><li><a href="#challenge-captcha">CAPTCHAs</a></li></ol></li><li><a href="#legacy">Question and Answer for Legacy Clients</a></li><li><a href="#stop">Discontinuation Policy</a></li><li><a href="#i18n">Internationalization Considerations</a></li><li><a href="#sec">Security Considerations</a></li><li><a href="#iana">IANA Considerations</a></li><li><a href="#registrar">XMPP Registrar Considerations</a><ol><li><a href="#ns">Protocol Namespaces</a></li><li><a href="#registrar-formtypes">Field Standardization</a><ol><li><a href="#registrar-formtypes-captcha">CAPTCHA FORM_TYPE</a></li><li><a href="#registrar-formtypes-register">jabber:iq:register FORM_TYPE</a></li></ol></li></ol></li><li><a href="#schema">XML Schema</a></li><li><a href="#open">Open Issues</a></li></ol><h6><a href="#appendices">Appendices</a></h6><ol class="toc-appendices"><li><a href="#appendix-docinfo">Document Information</a></li><li><a href="#appendix-authorinfo">Author Information</a></li><li><a href="#appendix-legal">Legal Notices</a></li><li><a href="#appendix-xmpp">Relation to XMPP</a></li><li><a href="#appendix-discuss">Discussion Venue</a></li><li><a href="#appendix-conformance">Requirements Conformance</a></li><li><a href="#appendix-notes">Notes</a></li><li><a href="#appendix-revs">Revision History</a></li><li><a href="#appendix-biblatex">Bib(La)Tex Entry</a></li></ol></nav><h2 id="intro">1.
+       Introduction<a class="anchor-link" href="#intro"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <p class="" style="">The appearance of large public IM services based on <span class="ref" style=""><a href="http://tools.ietf.org/html/rfc6120">XMPP Core</a></span>  [<a href="#nt-idm45465241141120">1</a>] and <span class="ref" style=""><a href="http://tools.ietf.org/html/rfc6121">XMPP IM</a></span>  [<a href="#nt-idm45465241135936">2</a>] makes it desirable to implement protocols that <em>discourage</em> the sending of large quantities of instant messaging spam (a.k.a. "spim") or, in general, abusive traffic. Abusive stanzas could be generated by XMPP clients connected to legitimate servers or by XMPP servers with virtual clients, where the malicious entities are hosted on networks of "zombie" machines. Such abusive stanzas could take many forms; a full taxonomy is outside the scope of this document.</p>
+  <p class="" style="">One technique developed to combat abusive messages and behavior via non-XMPP technologies requires humans to be differentiated from bots using a "Completely Automated Public Turing Test to Tell Computers and Humans Apart" or CAPTCHA (see &lt;<a href="http://www.captcha.net/">http://www.captcha.net/</a>&gt;). These challenge techniques are easily adapted to discourage XMPP abuse. The very occasional inconvenience of responding to a CAPTCHA (e.g., when creating an IM account or sending a message to a new correspondent) is small and perfectly acceptable -- especially when compared to the countless robot-generated interruptions people might otherwise have to filter every day.</p>
+  <p class="" style="">An alternative technique to CAPTCHAs requires Desktop PC clients to undertake a <span class="ref" style="">Hashcash</span>  [<a href="#nt-idm45465241128832">3</a>] challenge. These are completely transparent to PC users. They require clients to perform specified CPU-intensive work, making it difficult to send large amounts of abusive traffic.</p>
+  <p class="" style="">Both CAPTCHAs and hashcash have been criticized regarding their effectiveness (or lack thereof). Therefore, the challenge protocol specified herein provides a great deal of flexibility, so that challenges can include CAPTCHAs, hashcash, word puzzles, so-called kitten authentication, and any other mechanism that may be developed in the future.</p>
+  <p class="" style="">The generic challenge protocol described in this document is designed for incorporation into protocols such as <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0077.html">In-Band Registration (XEP-0077)</a></span>  [<a href="#nt-idm45465241122736">4</a>], <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0045.html">Multi-User Chat (XEP-0045)</a></span>  [<a href="#nt-idm45465241113936">5</a>], <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0016.html">Privacy Lists (XEP-0016)</a></span>  [<a href="#nt-idm45465241117392">6</a>], and <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0159.html">SPIM-Blocking Control (XEP-0159)</a></span>  [<a href="#nt-idm45465241109360">7</a>].</p>
+<h2 id="require">2.
+       Requirements<a class="anchor-link" href="#require"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <div class="indent"><h3 id="require-extend">2.1 Extensibility<a class="anchor-link" href="#require-extend"><abbr title="Link to this point in the document">¶</abbr></a></h3>
+    <p class="" style="">The CAPTCHAs in most common use today are Optical Character Recognition (OCR) challenges where an image containing deformed text is presented and the human enters the characters they can read. However, if OCR software advances more rapidly than the techniques used to disguise text from Artificial Intelligence (AI) then very different CAPTCHAs will need to be deployed. This protocol must be extensible enough to allow the incorporation of CAPTCHA techniques that may not have been envisaged.</p>
+  </div>
+  <div class="indent"><h3 id="require-variety">2.2 Variety<a class="anchor-link" href="#require-variety"><abbr title="Link to this point in the document">¶</abbr></a></h3>
+    <p class="" style="">Several common CAPTCHA techniques present major problems to users with disabilities (see <span class="ref" style=""><a href="http://www.w3.org/TR/turingtest/">Inaccessibility of Visually-Oriented Anti-Robot Tests</a></span>  [<a href="#nt-idm45465241100096">8</a>]). Clients running in constrained environments may not be able to perform some challenges (e.g., due to the absence of audio output or a lack of CPU performance). This protocol must allow clients to be offered a choice from a variety of challenges.</p>
+  </div>
+<h2 id="protocol">3.
+       Protocol<a class="anchor-link" href="#protocol"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <div class="indent"><h3 id="protocol-simple">3.1 Simple Challenge<a class="anchor-link" href="#protocol-simple"><abbr title="Link to this point in the document">¶</abbr></a></h3>
+    <div class="indent"><h4 id="protocol-trigger">3.1.1 Triggering Stanza<a class="anchor-link" href="#protocol-trigger"><abbr title="Link to this point in the document">¶</abbr></a></h4>
+      <p class="" style="">A "triggering stanza" is an XMPP &lt;message/&gt;, &lt;presence/&gt;, or &lt;iq/&gt; stanza that is deemed abusive by the receiving entity (e.g., a client) or an intermediate router (e.g., a server). The entity that generates a triggering stanza is called a "sender".</p>
+      <figure class="code-example" id="example-1"><figcaption><strong>Example 1.</strong> Sender Generates Triggering Stanza<a class="anchor-link" href="#example-1"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;message from='robot@abuser.com/zombie'
+    to='innocent@victim.com'
+    xml:lang='en'
+    id='spam1'&gt;
+  &lt;body&gt;Love pills - 75% OFF&lt;/body&gt;
+  &lt;x xmlns='jabber:x:oob'&gt;
+    &lt;url&gt;http://www.abuser.com/lovepills.html&lt;/url&gt;
+  &lt;/x&gt;
+&lt;/message&gt;
+</pre></figure>
+    </div>
+    <div class="indent"><h4 id="protocol-challenge">3.1.2 Challenge Stanza<a class="anchor-link" href="#protocol-challenge"><abbr title="Link to this point in the document">¶</abbr></a></h4>
+     <p class="" style="">Upon receiving a triggering stanza, an entity MAY send a "challenge stanza". An entity MUST NOT send a challenge stanza under any other circumstances. The entity that generates the challenge stanza is called the "challenger".</p>
+    <p class="" style="">The challenge stanza consists of an XMPP &lt;message/&gt; stanza containing a data form for the sender to fill out, formatted according to <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0004.html">Data Forms (XEP-0004)</a></span>  [<a href="#nt-idm45465241086704">9</a>], optionally along with a &lt;body/&gt; and other elements. The following rules apply to the challenge stanza.</p>
+    <ol start="" class="" style="">
+      <li class="" style="">The challenge stanza MUST include an 'id' attribute set to the challenge ID (i.e., a unique identifier for this challenge within the challenger's application).</li>
+      <li class="" style="">The challenge stanza SHOULD include a &lt;body/&gt; element that provides an explanation of the challenge for clients that do not yet support CAPTCHA forms.</li>
+      <li class="" style="">The challenge stanza MAY include a URL (typically a Web page with instructions) using <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0066.html">Out-of-Band Data (XEP-0066)</a></span>  [<a href="#nt-idm45465241073040">10</a>] as an alternative for clients that do not yet support CAPTCHA forms.</li>
+      <li class="" style="">The 'xml:lang' attribute of the challenge stanza SHOULD be the same as the one received from the sender, if any.</li>
+      <li class="" style="">The challenge stanza MUST include a CAPTCHA form, i.e., a data form of type "form" containing one or more challenges.  [<a href="#nt-idm45465241077152">11</a>]</li>
+      <li class="" style="">The CAPTCHA form MUST include a hidden field named "FORM_TYPE" (in accordance with <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0068.html">Field Standardization for Data Forms (XEP-0068)</a></span>  [<a href="#nt-idm45465241068512">12</a>]) whose value MUST be "urn:xmpp:captcha".</li>
+      <li class="" style="">The CAPTCHA form MUST include a hidden field named "challenge" set to the challenge ID.</li>
+      <li class="" style="">The CAPTCHA form MUST include a hidden field named "from" set to the value of the 'to' attribute from the triggering stanza.</li>
+      <li class="" style="">If the triggering stanza included an 'id' attribute, then the CAPTCHA form MUST include a hidden field named "sid" set to that value.</li>
+      <li class="" style="">Each of the CAPTCHA form's non-hidden &lt;field/&gt; elements MAY contain a different challenge.</li>
+      <li class="" style="">Each CAPTCHA field MAY contain a media element (see <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0221.html">Data Forms Media Element (XEP-0221)</a></span>  [<a href="#nt-idm45465241058832">13</a>]) that in turn contains a pointer to media that the sender shall use in solving puzzles, performing optical character recognition, identifying audio or video samples, etc. When the sender replies to a media element via a data form of type "submit", the field type SHOULD be "text-single" (which is the default for data form fields) but MAY in turn include a media element if acceptable to the challenger application.</li>
+    </ol>
+    <figure class="code-example" id="example-2"><figcaption><strong>Example 2.</strong> Challenger Offers a Choice of Challenges to Sender<a class="anchor-link" href="#example-2"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;message from='victim.com'
+    to='robot@abuser.com/zombie'
+    xml:lang='en'
+    id='F3A6292C'&gt;
+  &lt;body&gt;
+    Your messages to innocent@victim.com are being blocked. To unblock
+    them, visit http://www.victim.com/challenge.html?F3A6292C
+  &lt;/body&gt;
+  &lt;x xmlns='jabber:x:oob'&gt;
+    &lt;url&gt;http://www.victim.com/challenge.html?F3A6292C&lt;/url&gt;
+  &lt;/x&gt;
+  &lt;captcha xmlns='urn:xmpp:captcha'&gt;
+    &lt;x xmlns='jabber:x:data' type='form'&gt;
+      &lt;field type='hidden' var='FORM_TYPE'&gt;
+        &lt;value&gt;urn:xmpp:captcha&lt;/value&gt;
+      &lt;/field&gt;
+      &lt;field type='hidden' var='from'&gt;&lt;value&gt;innocent@victim.com&lt;/value&gt;&lt;/field&gt;
+      &lt;field type='hidden' var='challenge'&gt;&lt;value&gt;F3A6292C&lt;/value&gt;&lt;/field&gt;
+      &lt;field type='hidden' var='sid'&gt;&lt;value&gt;spam1&lt;/value&gt;&lt;/field&gt;
+      &lt;field var='ocr' label='Enter the text you see'&gt;
+        &lt;media xmlns='urn:xmpp:media-element'
+               height='80'
+               width='290'&gt;
+          &lt;uri type='image/jpeg'&gt;
+            http://www.victim.com/challenges/ocr.jpeg?F3A6292C
+          &lt;/uri&gt;
+          &lt;uri type='image/jpeg'&gt;
+            cid:sha1+f24030b8d91d233bac14777be5ab531ca3b9f102@bob.xmpp.org
+          &lt;/uri&gt;
+        &lt;/media&gt;
+      &lt;/field&gt;
+      &lt;field var='picture_recog' label='Identify the picture'&gt;
+        &lt;media xmlns='urn:xmpp:media-element'
+               height='150'
+               width='150'&gt;
+          &lt;uri type='image/jpeg'&gt;
+            http://www.victim.com/challenges/picture.jpeg?F3A6292C
+          &lt;/uri&gt;
+          &lt;uri type='image/jpeg'&gt;
+            cid:sha1+f2377f3a3287eac81028243079e1aa9905c466bc@bob.xmpp.org
+          &lt;/uri&gt;
+        &lt;/media&gt;
+      &lt;/field&gt;
+      &lt;field var='speech_recog' label='Enter the words you hear'&gt;
+        &lt;media xmlns='urn:xmpp:media-element'&gt;
+          &lt;uri type='audio/x-wav'&gt;
+            http://www.victim.com/challenges/speech.wav?F3A6292C
+          &lt;/uri&gt;
+          &lt;uri type='audio/ogg-speex'&gt;
+            http://www.victim.com/challenges/speech.ogg?F3A6292C
+          &lt;/uri&gt;
+        &lt;/media&gt;
+      &lt;/field&gt;
+      &lt;field var='video_recog' label='Identity the video'&gt;
+        &lt;media xmlns='urn:xmpp:media-element'
+               height='150'
+               width='150'&gt;
+          &lt;uri type='video/mpeg'&gt;
+            http://www.victim.com/challenges/video.mpeg?F3A6292C
+          &lt;/uri&gt;
+        &lt;/media&gt;
+      &lt;/field&gt;
+      &lt;field label='Type the color of a stop light' type='text-single' var='qa'/&gt;
+      &lt;field label='93C7A' type='text-single' var='SHA-256'/&gt;
+    &lt;/x&gt;
+  &lt;/captcha&gt;
+&lt;/message&gt;
+</pre></figure>
+      <p class="" style="">The sender then would retrieve the media data via HTTP or (for the cid: URIs) via XMPP as described in <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0231.html">Bits of Binary (XEP-0231)</a></span>  [<a href="#nt-idm45465241052640">14</a>].</p>
+    </div>
+
+    <div class="indent"><h4 id="protocol-response">3.1.3 Response Stanza<a class="anchor-link" href="#protocol-response"><abbr title="Link to this point in the document">¶</abbr></a></h4>
+    <p class="" style="">The sender's client SHOULD ignore the challenge stanza in either of the following cases:</p>
+    <ul class="" style="">
+      <li class="" style="">If it has not recently sent (e.g., in the last two minutes) a stanza to the JID specified in the 'from' field of the form with the 'id' specified in the 'sid' field (or with no 'id' if no 'sid' field is included).  [<a href="#nt-idm45465242439952">15</a>]</li>
+      <li class="" style="">If the 'from' attribute of the challenge stanza does not match the 'from' field of the form. (If the values are different, then they still match if the bare JIDs are the same, or if the 'from' attribute is the domain of the other JID.)</li>
+    </ul>
+    <p class="" style="">Otherwise, if the challenger provided a URL using <span class="ref">Out-of-Band Data</span>, then the sender's client MAY present the URL to the sender, instead of responding to the CAPTCHA form, in any of the following cases:</p>
+    <ul class="" style="">
+      <li class="" style="">if it does not understand the CAPTCHA form</li>
+      <li class="" style="">if it does not support all of the <em>required</em> challenges (see <a href="#protocol-multiple">Multiple Challenges</a>)</li>
+      <li class="" style="">if it does not support enough of the challenges (see <a href="#protocol-multiple">Multiple Challenges</a>)</li>
+    </ul>
+    <p class="" style="">Otherwise, the sender's client MUST respond to the challenge.</p>
+    <p class="" style="">The sender's client MUST respond with a &lt;not-acceptable/&gt; error in any of the following cases:</p>
+    <ul class="" style="">
+      <li class="" style="">if it does not support all of the required challenges (see <a href="#protocol-multiple">Multiple Challenges</a>)</li>
+      <li class="" style="">if it does not support enough of the challenges (see <a href="#protocol-multiple">Multiple Challenges</a>)</li>
+      <li class="" style="">if the sender declines the challenge</li>
+    </ul>
+    <figure class="code-example" id="example-3"><figcaption><strong>Example 3.</strong> Sender Reports Challenge Not Acceptable<a class="anchor-link" href="#example-3"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;message type='error'
+    from='robot@abuser.com/zombie'
+    to='victim.com'
+    xml:lang='en'
+    id='F3A6292C'&gt;
+  &lt;error type='modify'&gt;
+    &lt;not-acceptable xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'/&gt;
+  &lt;/error&gt;
+&lt;/message&gt;
+</pre></figure>
+    <p class="" style="">Otherwise, it MUST select one challenge according to the sender's preferences and submit the sender's response form to the challenger.</p>
+    <figure class="code-example" id="example-4"><figcaption><strong>Example 4.</strong> Sender Sends One Response to Challenger<a class="anchor-link" href="#example-4"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;iq type='set'
+    from='robot@abuser.com/zombie'
+    to='victim.com'
+    xml:lang='en'
+    id='z140r0s'&gt;
+  &lt;captcha xmlns='urn:xmpp:captcha'&gt;
+    &lt;x xmlns='jabber:x:data' type='submit'&gt;
+      &lt;field var='FORM_TYPE'&gt;
+        &lt;value&gt;urn:xmpp:captcha&lt;/value&gt;
+      &lt;/field&gt;
+      &lt;field var='from'&gt;&lt;value&gt;innocent@victim.com&lt;/value&gt;&lt;/field&gt;
+      &lt;field var='challenge'&gt;&lt;value&gt;F3A6292C&lt;/value&gt;&lt;/field&gt;
+      &lt;field var='sid'&gt;&lt;value&gt;spam1&lt;/value&gt;&lt;/field&gt;
+      &lt;field var='ocr'&gt;&lt;value&gt;7nHL3&lt;/value&gt;&lt;/field&gt;
+    &lt;/x&gt;
+  &lt;/captcha&gt;
+&lt;/iq&gt;
+</pre></figure>
+    </div>
+
+    <div class="indent"><h4 id="protocol-result">3.1.4 Result Stanza<a class="anchor-link" href="#protocol-result"><abbr title="Link to this point in the document">¶</abbr></a></h4>
+    <p class="" style="">The challenger SHOULD send a &lt;service-unavailable/&gt; error to the sender if:</p>
+    <ul class="" style="">
+      <li class="" style="">The challenger did not send the specified challenge.  [<a href="#nt-idm45465241012800">16</a>]</li>
+      <li class="" style="">The sender already submitted its response to this challenge.</li>
+      <li class="" style="">The sender took too long to submit its response.</li>
+    </ul>
+    <p class="" style="">Note: This error MAY be sent even in cases where the challenge became unnecessary while the challenger was waiting for the response.</p>
+    <figure class="code-example" id="example-5"><figcaption><strong>Example 5.</strong> Challenger Indicates Challenge Not Found<a class="anchor-link" href="#example-5"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;iq type='error'
+    from='victim.com'
+    to='robot@abuser.com/zombie'
+    id='z140r0s'&gt;
+  &lt;error type='cancel'&gt;
+    &lt;service-unavailable xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'/&gt;
+  &lt;/error&gt;
+&lt;/iq&gt;
+</pre></figure>
+    <p class="" style="">After receiving a correct response to its challenge, the challenger SHOULD inform the sender that it was successful.</p>
+    <figure class="code-example" id="example-6"><figcaption><strong>Example 6.</strong> Challenger Tells Sender it Passed<a class="anchor-link" href="#example-6"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;iq type='result'
+    from='victim.com'
+    to='robot@abuser.com/zombie'
+    id='z140r0s'/&gt;
+</pre></figure>
+    <p class="" style="">However, if the sender submits an incorrect response the challenger SHOULD send it a &lt;not-acceptable/&gt; error with type "cancel":  [<a href="#nt-idm45465241024064">17</a>]</p>
+    <figure class="code-example" id="example-7"><figcaption><strong>Example 7.</strong> Challenger Tells Sender it Failed<a class="anchor-link" href="#example-7"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;iq type='error'
+    from='victim.com'
+    to='robot@abuser.com/zombie'
+    id='z140r0s'&gt;
+  &lt;error type='cancel'&gt;
+    &lt;not-acceptable xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'/&gt;
+  &lt;/error&gt;
+&lt;/iq&gt;
+</pre></figure>
+    </div>
+  </div>
+  <div class="indent"><h3 id="protocol-multiple">3.2 Multiple Challenges<a class="anchor-link" href="#protocol-multiple"><abbr title="Link to this point in the document">¶</abbr></a></h3>
+    <p class="" style="">The challenger MAY demand responses to more than one of the challenges it is offering; this is done by including an 'answers' &lt;field/&gt; element in the form, which specifies how many answers the sender needs to include. The challenger also MAY require responses to particular challenges; this is done by including a &lt;required/&gt; element in the compulsory fields.</p>
+    <figure class="code-example" id="example-8"><figcaption><strong>Example 8.</strong> Challenger Sets Multiple Challenges<a class="anchor-link" href="#example-8"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;message from='victim.com'
+    to='robot@abuser.com/zombie'
+    xml:lang='en'
+    id='73DE28A2'&gt;
+  &lt;body&gt;Your messages to innocent@victim.com are being blocked.
+    To unblock them, ask innocent@victim.com to send you a message.&lt;/body&gt;
+  &lt;captcha xmlns='urn:xmpp:captcha'&gt;
+    &lt;x xmlns='jabber:x:data' type='form'&gt;
+      &lt;field type='hidden' var='FORM_TYPE'&gt;
+        &lt;value&gt;urn:xmpp:captcha&lt;/value&gt;
+      &lt;/field&gt;
+      &lt;field type='hidden' var='from'&gt;&lt;value&gt;innocent@victim.com&lt;/value&gt;&lt;/field&gt;
+      &lt;field type='hidden' var='challenge'&gt;&lt;value&gt;73DE28A2&lt;/value&gt;&lt;/field&gt;
+      &lt;field type='hidden' var='sid'&gt;&lt;value&gt;spam2&lt;/value&gt;&lt;/field&gt;
+      &lt;field type='hidden' var='answers'&gt;&lt;value&gt;2&lt;/value&gt;&lt;/field&gt;
+      &lt;field var='ocr' label='Enter the text you see'&gt;
+        &lt;media xmlns='urn:xmpp:media-element'
+               height='80'
+               width='290'&gt;
+          &lt;uri type='image/jpeg'&gt;
+            http://www.victim.com/challenges/ocr.jpeg?F3A6292C
+          &lt;/uri&gt;
+          &lt;uri type='image/jpeg'&gt;
+            cid:sha1+f24030b8d91d233bac14777be5ab531ca3b9f102@bob.xmpp.org
+          &lt;/uri&gt;
+        &lt;/media&gt;
+      &lt;/field&gt;
+      &lt;field var='audio_recog' label='Describe the sound you hear'&gt;
+        &lt;media xmlns='urn:xmpp:media-element'&gt;
+          &lt;uri type='audio/x-wav'&gt;
+            http://www.victim.com/challenges/audio.wav?F3A6292C
+          &lt;/uri&gt;
+        &lt;/media&gt;
+      &lt;/field&gt;
+      &lt;field label='Type the color of a stop light' type='text-single' var='qa'&gt;
+        &lt;required/&gt;
+      &lt;/field&gt;
+      &lt;field label='e03d7' type='text-single' var='SHA-256'/&gt;
+    &lt;/x&gt;
+  &lt;/captcha&gt;
+&lt;/message&gt;
+</pre></figure>
+
+    <p class="" style="">If the sender finds the request acceptable, it MUST answer all challenges that include a &lt;required/&gt; element. If the total number of answers was specified and it is greater than the number of &lt;required/&gt; elements then the sender MUST also answer one or more of the challenges without a &lt;required/&gt; element. In the example above, the sender should respond to the 'qa' challenge <em>and</em> one of the other challenges ('ocr', 'audio_recog' or 'SHA-256').</p>
+    <figure class="code-example" id="example-9"><figcaption><strong>Example 9.</strong> Sender Sends Multiple Responses to the Challenger<a class="anchor-link" href="#example-9"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;iq type='set'
+    from='robot@abuser.com/zombie'
+    to='victim.com'
+    xml:lang='en'
+    id='73DE28A2'&gt;
+  &lt;captcha xmlns='urn:xmpp:captcha'&gt;
+    &lt;x xmlns='jabber:x:data' type='submit'&gt;
+      &lt;field var='FORM_TYPE'&gt;
+        &lt;value&gt;urn:xmpp:captcha&lt;/value&gt;
+      &lt;/field&gt;
+      &lt;field var='from'&gt;&lt;value&gt;innocent@victim.com&lt;/value&gt;&lt;/field&gt;
+      &lt;field var='challenge'&gt;&lt;value&gt;73DE28A2&lt;/value&gt;&lt;/field&gt;
+      &lt;field var='sid'&gt;&lt;value&gt;spam2&lt;/value&gt;&lt;/field&gt;
+      &lt;field var='answers'&gt;&lt;value&gt;2&lt;/value&gt;&lt;/field&gt;
+      &lt;field var='qa'&gt;&lt;value&gt;red&lt;/value&gt;&lt;/field&gt;
+      &lt;field var='SHA-256'&gt;&lt;value&gt;innocent@victim.com2450F06C173B05E3&lt;/value&gt;&lt;/field&gt;
+    &lt;/x&gt;
+  &lt;/captcha&gt;
+&lt;/iq&gt;
+</pre></figure>
+    <p class="" style="">The challenger MAY decide the sender has passed a challenge even if the responses are not all perfectly correct.</p>
+  </div>
+<h2 id="register">4.
+       Extended In-Band Registration<a class="anchor-link" href="#register"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <p class="" style="">This section shows how challenges SHOULD be combined with the existing In-Band Registration protocol according to the rules defined in the Extensibility section of <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0077.html">In-Band Registration (XEP-0077)</a></span>  [<a href="#nt-idm45465241122736">4</a>].</p>
+  <p class="" style="">Note: The &lt;challenge/&gt; wrapper element is not included, because <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0077.html">In-Band Registration (XEP-0077)</a></span>  [<a href="#nt-idm45465241122736">4</a>] specifies that data forms shall be contained as the direct children of the &lt;query/&gt; element.</p>
+  <figure class="code-example" id="example-10"><figcaption><strong>Example 10.</strong> Entity Requests Registration Fields from Host<a class="anchor-link" href="#example-10"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;iq type='get' xml:lang='en' id='reg1'&gt;
+  &lt;query xmlns='jabber:iq:register'/&gt;
+&lt;/iq&gt;
+</pre></figure>
+  <p class="" style="">Note that the CAPTCHA form MUST be inside the &lt;query/&gt; element, and the server's challenge ID is specified within the form:</p>
+  <figure class="code-example" id="example-11"><figcaption><strong>Example 11.</strong> Host Returns Registration and Challenge Fields to Entity<a class="anchor-link" href="#example-11"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;iq type='result' xml:lang='en' id='reg1'&gt;
+  &lt;query xmlns='jabber:iq:register'&gt;
+    &lt;x xmlns='jabber:x:data' type='form'&gt;
+      &lt;field type='hidden' var='FORM_TYPE'&gt;
+        &lt;value&gt;jabber:iq:register&lt;/value&gt;
+      &lt;/field&gt;
+      &lt;field type='hidden' var='challenge'&gt;&lt;value&gt;F3A6292C&lt;/value&gt;&lt;/field&gt;
+      &lt;field type='hidden' var='sid'&gt;&lt;value&gt;reg1&lt;/value&gt;&lt;/field&gt;
+      &lt;field type='hidden' var='answers'&gt;&lt;value&gt;3&lt;/value&gt;&lt;/field&gt;
+      &lt;field var='ocr' label='Enter the text you see'&gt;
+        &lt;media xmlns='urn:xmpp:media-element'
+               height='80'
+               width='290'&gt;
+          &lt;uri type='image/jpeg'&gt;
+            http://www.victim.com/challenges/ocr.jpeg?F3A6292C
+          &lt;/uri&gt;
+        &lt;/media&gt;
+      &lt;/field&gt;
+      &lt;field label='93C7A' type='text-single' var='SHA-256'/&gt;
+      &lt;field type='text-single' var='username'&gt;
+        &lt;required/&gt;
+      &lt;/field&gt;
+      &lt;field type='text-private' var='password'&gt;
+        &lt;required/&gt;
+      &lt;/field&gt;
+    &lt;/x&gt;
+    &lt;instructions&gt;
+      To register, visit http://www.victim.com/register.html
+    &lt;/instructions&gt;
+    &lt;x xmlns='jabber:x:oob'&gt;
+      &lt;url&gt;http://www.victim.com/register.html&lt;/url&gt;
+    &lt;/x&gt;
+  &lt;/query&gt;
+&lt;/iq&gt;
+</pre></figure>
+  <p class="" style="">The server MAY include an &lt;instructions/&gt; element and a URL using <span class="ref">Out-of-Band Data</span> (e.g., a web page) in the &lt;query/&gt; element (see example above). <span class="ref">In-Band Registration</span> recommends that the challenger SHOULD submit the completed x:data form, however if it does not understand the form, then it MAY present the instructions and the included URL to the user instead of providing the required information in-band.</p>
+  <figure class="code-example" id="example-12"><figcaption><strong>Example 12.</strong> Entity Provides Required Information In-Band<a class="anchor-link" href="#example-12"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;iq type='set' xml:lang='en' id='reg2'&gt;
+  &lt;query xmlns='jabber:iq:register'&gt;
+    &lt;x xmlns='jabber:x:data' type='submit'&gt;
+      &lt;field var='FORM_TYPE'&gt;
+        &lt;value&gt;jabber:iq:register&lt;/value&gt;
+      &lt;/field&gt;
+      &lt;field var='challenge'&gt;&lt;value&gt;F3A6292C&lt;/value&gt;&lt;/field&gt;
+      &lt;field var='sid'&gt;&lt;value&gt;reg1&lt;/value&gt;&lt;/field&gt;
+      &lt;field var='answers'&gt;&lt;value&gt;3&lt;/value&gt;&lt;/field&gt;
+      &lt;field var='ocr'&gt;&lt;value&gt;7nHL3&lt;/value&gt;&lt;/field&gt;
+      &lt;field var='username'&gt;&lt;value&gt;bill&lt;/value&gt;&lt;/field&gt;
+      &lt;field var='password'&gt;&lt;value&gt;Calliope&lt;/value&gt;&lt;/field&gt;
+    &lt;/x&gt;
+  &lt;/query&gt;
+&lt;/iq&gt;
+</pre></figure>
+<h2 id="muc">5.
+       Multi-User Chat<a class="anchor-link" href="#muc"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <p class="" style="">A service that hosts multi-user chat rooms in accordance with <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0045.html">Multi-User Chat (XEP-0045)</a></span>  [<a href="#nt-idm45465241113936">5</a>] MAY challenge unknown entities that seek to join such rooms or that send messages in such rooms.</p>
+  <figure class="code-example" id="example-13"><figcaption><strong>Example 13.</strong> Sender Attempts to Join Chat Room<a class="anchor-link" href="#example-13"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;presence from='robot@abuser.com/zombie'
+          to='friendly-chat@muc.victim.com/robot101'&gt;
+  &lt;x xmlns='http://jabber.org/protocol/muc'/&gt;
+&lt;/presence&gt;
+</pre></figure>
+  <figure class="code-example" id="example-14"><figcaption><strong>Example 14.</strong> Challenger Offers a Choice of Challenges to Sender<a class="anchor-link" href="#example-14"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;message from='friendly-chat@muc.victim.com'
+         to='robot@abuser.com/zombie'
+         id='A4C7303D'&gt;
+  &lt;body&gt;
+    Your messages to friendly-chat@muc.victim.com are being blocked. To unblock
+    them, visit http://www.victim.com/challenge.html?A4C7303D
+  &lt;/body&gt;
+  &lt;x xmlns='jabber:x:oob'&gt;
+    &lt;url&gt;http://www.victim.com/challenge.html?A4C7303D&lt;/url&gt;
+  &lt;/x&gt;
+  &lt;captcha xmlns='urn:xmpp:captcha'&gt;
+    &lt;x xmlns='jabber:x:data' type='form'&gt;
+      &lt;field type='hidden' var='FORM_TYPE'&gt;
+        &lt;value&gt;urn:xmpp:captcha&lt;/value&gt;
+      &lt;/field&gt;
+      &lt;field type='hidden' var='from'&gt;&lt;value&gt;friendly-chat@muc.victim.com&lt;/value&gt;&lt;/field&gt;
+      &lt;field type='hidden' var='challenge'&gt;&lt;value&gt;A4C7303D&lt;/value&gt;&lt;/field&gt;
+      &lt;field var='ocr' label='Enter the text you see'&gt;
+        &lt;media xmlns='urn:xmpp:media-element'
+               height='80'
+               width='290'&gt;
+          &lt;uri type='image/jpeg'&gt;
+            http://www.victim.com/challenges/ocr.jpeg?A4C7303D
+          &lt;/uri&gt;
+        &lt;/media&gt;
+      &lt;/field&gt;
+      &lt;field var='picture_recog' label='Identify the picture'&gt;
+        &lt;media xmlns='urn:xmpp:media-element'
+               height='150'
+               width='150'&gt;
+          &lt;uri type='image/jpeg'&gt;
+            http://www.victim.com/challenges/picture.jpeg?A4C7303D
+          &lt;/uri&gt;
+          &lt;uri type='image/jpeg'&gt;
+            cid:sha1+f2377f3a3287eac81028243079e1aa9905c466bc@bob.xmpp.org
+          &lt;/uri&gt;
+        &lt;/media&gt;
+      &lt;/field&gt;
+      &lt;field var='speech_recog' label='Enter the words you hear'&gt;
+        &lt;media xmlns='urn:xmpp:media-element'&gt;
+          &lt;uri type='audio/x-wav'&gt;
+            http://www.victim.com/challenges/speech.wav?A4C7303D
+          &lt;/uri&gt;
+          &lt;uri type='audio/ogg-speex'&gt;
+            http://www.victim.com/challenges/speech.ogg?A4C7303D
+          &lt;/uri&gt;
+        &lt;/media&gt;
+      &lt;/field&gt;
+      &lt;field var='video_recog' label='Identity the video'&gt;
+        &lt;media xmlns='urn:xmpp:media-element'
+               height='150'
+               width='150'&gt;
+          &lt;uri type='video/mpeg'&gt;
+            http://www.victim.com/challenges/video.mpeg?A4C7303D
+          &lt;/uri&gt;
+        &lt;/media&gt;
+      &lt;/field&gt;
+      &lt;field label='Type the color of a stop light' type='text-single' var='qa'/&gt;
+      &lt;field label='93C7A' type='text-single' var='SHA-256'/&gt;
+    &lt;/x&gt;
+  &lt;/captcha&gt;
+&lt;/message&gt;
+</pre></figure>
+<h2 id="challenge">6.
+       Challenge Types<a class="anchor-link" href="#challenge"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <div class="indent"><h3 id="challenge-intro">6.1 Introduction<a class="anchor-link" href="#challenge-intro"><abbr title="Link to this point in the document">¶</abbr></a></h3>
+    <p class="" style="">Entities MUST address the needs of disabled people and CPU-constrained clients by offering senders a reasonable choice of different types of challenges.</p>
+    <p class="" style="">Desktop clients running on modern PCs will typically be configured to automatically perform a specified 'SHA-256' Hashcash challenge (see below) whenever it is below a certain level of difficulty, with the result that many people may not even notice challenges most of the time. However, people using CPU-constrained clients (e.g. Web or mobile clients) would notice the performance hit. They might prefer to take a CAPTCHA challenge instead.  [<a href="#nt-idm45465240960128">20</a>]</p>
+    <p class="" style="">Visually disabled people using a CPU-constrained client could configure their client to always present them with an audio CAPTCHA challenge.</p>
+    <p class="" style="">Most of the challenges below are language sensitive. However, the evaluation of the OCR and Hashcash responses does not depend on the language the sender is using.</p>
+    <p class="" style="">Challenge types are distinguished by the 'var' attribute of each &lt;field/&gt; element. Several types of challenges are described below. More challenges MAY be documented elsewhere and registered with the XMPP Registrar (see <a href="#registrar-formtypes">Field Standardization</a>).</p>
+  </div>
+  <div class="indent"><h3 id="challenge-hashcash">6.2 SHA-256 Hashcash<a class="anchor-link" href="#challenge-hashcash"><abbr title="Link to this point in the document">¶</abbr></a></h3>
+    <p class="" style="">The SHA-256 Hashcash challenge is transparent to average PC users. It is indicated when the value of the 'var' attribute is 'SHA-256'. It forces clients to perform CPU-intensive work, making it difficult to send large amounts of abusive traffic. This significantly reduces abusive traffic, but alone it will not completely stop abusive stanzas from being sent through large collections of 'zombie' computers.  [<a href="#nt-idm45465240950576">21</a>]</p>
+    <p class="" style="">The challenger MUST set the 'label' attribute of the &lt;field/&gt; element to a hexadecimal random number containing a configured number of bits (e.g., 2<span class="super" style="">20</span> ≤ label &lt; 2<span class="super" style="">21</span>).</p>
+    <p class="" style="">To pass the test, the sender MUST return a text string that starts with the JID the sender sent the first stanza to (i.e., the stanza that triggered the challenge). The least significant bits of the SHA-256 hash (see <span class="ref" style=""><a href="http://csrc.nist.gov/publications/fips/fips180-2/fips180-2withchangenotice.pdf">SHA</a></span>  [<a href="#nt-idm45465240943088">22</a>]) of the string MUST equal the hexadecimal value specified by the challenger (in the 'label' attribute of the &lt;field/&gt; element). For example, if the 'label' attribute is the 20-bit value 'e03d7' then the following string would be correct:</p>
+    <figure class="code"><figcaption></figcaption><pre class="prettyprint">innocent@victim.com2450F06C173B05E3</pre></figure>
+    <p class="" style="">Note: When configuring the number of bits to be specified by a challenger in the 'label' attribute values, administrators MUST balance the need to make mass abuse as difficult as possible, with the inconvenience that may be caused to the users of less powerful computers. (Most clients will be challenged only very occasionally, so the consumption of 70% of a typical desktop CPU for 4 seconds might be considered appropriate.) Administrators SHOULD increment the configured number of bits from time to time to match increases in the performance of typical desktop PCs. If an administrator notices that abusive robots never attempt the Hashcash challenge, then he SHOULD consider reducing the number of bits, to avoid inconveniencing people unnecessarily.</p>
+  </div>
+  <div class="indent"><h3 id="challenge-captcha">6.3 CAPTCHAs<a class="anchor-link" href="#challenge-captcha"><abbr title="Link to this point in the document">¶</abbr></a></h3>
+    <p class="" style="">Note: It may be profitable to send abusive stanzas even if less than one percent of CAPTCHA responses are successful. The effectiveness of a CAPTCHA challenge needs to be close to perfect, unless it is used in combination with other anti-abuse techniques.</p>
+    <p class="" style="">If a media type is specified (see table below) then the &lt;field/&gt; element MUST contain a &lt;media/&gt; element that includes a &lt;uri/&gt; element of that type. Clients that support the CAPTCHA type MUST be able to play or render the specified MIME-types (see table below). They MAY also support other formats.  [<a href="#nt-idm45465240932912">23</a>]</p>
+    <p class="" style="">The 'type' attribute of the &lt;field/&gt; element SHOULD be 'text-single', 'text-private', or 'text-multi' (if no 'type' is specified, the default is 'text-single').  [<a href="#nt-idm45465240930976">24</a>] The response MUST be provided in the language specified by the 'xml:lang' attribute of the challenge stanza.</p>
+    <figure class="table"><figcaption id="table-1"><strong>Table 1:</strong> CAPTCHAs<a class="anchor-link" href="#table-1"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><table>
+      <tr class="body">
+        <th colspan="" rowspan="">'var'</th>
+        <th colspan="" rowspan="">Name</th>
+        <th colspan="" rowspan="">Media type</th>
+        <th colspan="" rowspan="">MIME-type</th>
+        <th colspan="" rowspan="">Suggested generic instructions *</th>
+      </tr>
+      <tr class="body">
+        <td align="" colspan="" rowspan="">audio_recog</td>
+        <td align="" colspan="" rowspan="">Audio Recognition</td>
+        <td align="" colspan="" rowspan="">audio</td>
+        <td align="" colspan="" rowspan="">audio/x-wav</td>
+        <td align="" colspan="" rowspan="">Describe the sound you hear</td>
+      </tr>
+      <tr class="body">
+        <td align="" colspan="" rowspan="">ocr **</td>
+        <td align="" colspan="" rowspan="">Optical Character Recognition</td>
+        <td align="" colspan="" rowspan="">image</td>
+        <td align="" colspan="" rowspan="">image/jpeg</td>
+        <td align="" colspan="" rowspan="">Enter the text you see</td>
+      </tr>
+      <tr class="body">
+        <td align="" colspan="" rowspan="">picture_q</td>
+        <td align="" colspan="" rowspan="">Picture Question</td>
+        <td align="" colspan="" rowspan="">image</td>
+        <td align="" colspan="" rowspan="">image/jpeg</td>
+        <td align="" colspan="" rowspan="">Answer the question you see</td>
+      </tr>
+      <tr class="body">
+        <td align="" colspan="" rowspan="">picture_recog</td>
+        <td align="" colspan="" rowspan="">Picture Recognition</td>
+        <td align="" colspan="" rowspan="">image</td>
+        <td align="" colspan="" rowspan="">image/jpeg</td>
+        <td align="" colspan="" rowspan="">Identify the picture</td>
+      </tr>
+      <tr class="body">
+        <td align="" colspan="" rowspan="">qa</td>
+        <td align="" colspan="" rowspan="">Text Question and Answer</td>
+        <td align="" colspan="" rowspan="">-</td>
+        <td align="" colspan="" rowspan="">-</td>
+        <td align="" colspan="" rowspan="">-</td>
+      </tr>
+      <tr class="body">
+        <td align="" colspan="" rowspan="">speech_q</td>
+        <td align="" colspan="" rowspan="">Speech Question</td>
+        <td align="" colspan="" rowspan="">audio</td>
+        <td align="" colspan="" rowspan="">audio/x-wav</td>
+        <td align="" colspan="" rowspan="">Answer the question you hear</td>
+      </tr>
+      <tr class="body">
+        <td align="" colspan="" rowspan="">speech_recog</td>
+        <td align="" colspan="" rowspan="">Speech Recognition</td>
+        <td align="" colspan="" rowspan="">audio</td>
+        <td align="" colspan="" rowspan="">audio/x-wav</td>
+        <td align="" colspan="" rowspan="">Enter the words you hear</td>
+      </tr>
+      <tr class="body">
+        <td align="" colspan="" rowspan="">video_q</td>
+        <td align="" colspan="" rowspan="">Video Question</td>
+        <td align="" colspan="" rowspan="">video</td>
+        <td align="" colspan="" rowspan="">video/mpeg</td>
+        <td align="" colspan="" rowspan="">Answer the question in the video</td>
+      </tr>
+      <tr class="body">
+        <td align="" colspan="" rowspan="">video_recog</td>
+        <td align="" colspan="" rowspan="">Video Recognition</td>
+        <td align="" colspan="" rowspan="">video</td>
+        <td align="" colspan="" rowspan="">video/mpeg</td>
+        <td align="" colspan="" rowspan="">Identify the video</td>
+      </tr>
+    </table></figure>
+    <p class="" style="">* See the <a href="#i18n">Internationalization Considerations</a> section of this document.</p>
+    <p class="" style="">** The image portrays random characters that humans can read but OCR software cannot.  [<a href="#nt-idm45465240865584">25</a>] To pass the challenge, the sender must simply type the characters. The correct answer SHOULD NOT depend on the language specified by the 'xml:lang' attribute of the challenge stanza.</p>
+  </div>
+<h2 id="legacy">7.
+       Question and Answer for Legacy Clients<a class="anchor-link" href="#legacy"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <p class="" style="">A challenger MAY provide a text question in the &lt;body/&gt; element of a challenge stanza for clients that do not support CAPTCHA forms. Entities that cannot serve <span class="ref">Out-of-Band Data</span> URLs MAY use this option to challenge legacy clients.</p>
+  
+  <p class="" style="">Note: Robots always attempt the easiest challenge they are offered. So the question MUST be at least as difficult for a robot as the CAPTCHA form.</p>
+  <p class="" style="">Note: Even if it provides a text question in the &lt;body/&gt; element, a challenger MUST always provide a CAPTCHA form.</p>
+  <figure class="code-example" id="example-15"><figcaption><strong>Example 15.</strong> Challenger Includes a Legacy Challenge<a class="anchor-link" href="#example-15"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;message from='innocent@victim.com/pda'
+    to='robot@abuser.com/zombie'
+    xml:lang='en'
+    id='F3A6292C'&gt;
+  &lt;body&gt;Your messages to me are being blocked. To unblock them,
+    reply with the color of a stop light followed by 'F3A6292C'.&lt;/body&gt;
+  &lt;captcha xmlns='urn:xmpp:captcha'&gt;
+    &lt;x xmlns='jabber:x:data' type='form'&gt;
+      &lt;field type='hidden' var='FORM_TYPE'&gt;
+        &lt;value&gt;urn:xmpp:captcha&lt;/value&gt;
+      &lt;/field&gt;
+      &lt;field type='hidden' var='from'&gt;&lt;value&gt;innocent@victim.com&lt;/value&gt;&lt;/field&gt;
+      &lt;field type='hidden' var='challenge'&gt;&lt;value&gt;F3A6292C&lt;/value&gt;&lt;/field&gt;
+      &lt;field type='hidden' var='sid'&gt;&lt;value&gt;spam1&lt;/value&gt;&lt;/field&gt;
+      &lt;field label='Type the color of a stop light' type='text-single' var='qa'/&gt;
+      &lt;field label='93C7A' type='text-single' var='SHA-256'/&gt;
+    &lt;/x&gt;
+  &lt;/captcha&gt;
+&lt;/message&gt;
+</pre></figure>
+  <p class="" style="">Legacy clients respond to the challenger using a &lt;message/&gt; stanza (not an &lt;iq/&gt;).</p>
+  <figure class="code-example" id="example-16"><figcaption><strong>Example 16.</strong> Legacy Sender Responds<a class="anchor-link" href="#example-16"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;message from='robot@abuser.com/zombie' to='innocent@victim.com/pda'&gt;
+  &lt;body&gt;red F3A6292C&lt;/body&gt;
+&lt;/message&gt;
+</pre></figure>
+  <p class="" style="">The challenger SHOULD treat the stanza as a normal message (instead of as a response to its challenge) if the legacy client either takes too long to submit it or has already responded to the challenge. The challenger MAY treat the response as a normal message even in cases where the challenge became unnecessary while the challenger was waiting for the response.</p>
+  <p class="" style="">Otherwise the challenger MUST report the result of the challenge to the legacy client using a &lt;message/&gt; stanza (not an &lt;iq/&gt;).</p>
+  <figure class="code-example" id="example-17"><figcaption><strong>Example 17.</strong> Challenger Tells Legacy Sender it Passed<a class="anchor-link" href="#example-17"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;message from='innocent@victim.com/pda' to='robot@abuser.com/zombie'&gt;
+  &lt;body&gt;Your message was delivered. Your messages
+        to me are no longer being blocked.&lt;/body&gt;
+&lt;/message&gt;
+</pre></figure>
+  <figure class="code-example" id="example-18"><figcaption><strong>Example 18.</strong> Challenger Tells Legacy Sender it Failed<a class="anchor-link" href="#example-18"><abbr title="Link to this point in the document">¶</abbr></a></figcaption><pre class="prettyprint">
+&lt;message type='error'
+         from='innocent@victim.com/pda'
+         to='robot@abuser.com/zombie'&gt;
+  &lt;error type='cancel'&gt;
+    &lt;not-acceptable xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'/&gt;
+    &lt;text xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'&gt;
+      Your message to me was not delivered.
+    &lt;/text&gt;
+  &lt;/error&gt;
+&lt;/message&gt;
+</pre></figure>
+<h2 id="stop">8.
+       Discontinuation Policy<a class="anchor-link" href="#stop"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <p class="" style="">It is RECOMMENDED that entities employ other techniques to combat abusive stanzas in addition to those described in this document (e.g., see <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0161.html">Abuse Reporting (XEP-0161)</a></span>  [<a href="#nt-idm45465241002432">17</a>] and <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0205.html">Best Practices to Discourage Denial of Service Attacks (XEP-0205)</a></span>  [<a href="#nt-idm45465240843632">26</a>]).</p>
+  <p class="" style="">It is expected that this protocol will be an important and successful tool for discouraging abusive traffic. However, much of its success is dependent on the quality of the CAPTCHAs and other puzzles employed by a particular implementation.</p>
+  <p class="" style="">The administrator of an application that functions as a challenger SHOULD discontinue the use of CAPTCHA forms under the following circumstances:</p>
+  <ul class="" style="">
+    <li class="" style="">If he realises that the challenger's challenges are largely ineffective in combating abusive traffic, and that the reduction in abuse does not compensate for the inconvenience to humans of responding to the challenger's challenges.</li>
+    <li class="" style="">If other, <em>more transparent</em>, techniques being employed by the challenger are so successful that challenges are offering only negligible additional protection against abusive traffic.</li>
+    <li class="" style="">If the challenger needs no protection at all because it receives only a negligible amount of abusive traffic.</li>
+  </ul>
+<h2 id="i18n">9.
+       Internationalization Considerations<a class="anchor-link" href="#i18n"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <p class="" style="">Each form field SHOULD include a 'label' attribute. If the sender did not include an 'xml:lang' attribute, then the challenger may not know the correct language for the labels. Therefore, depending on user preferences, the client that receives a challenge MAY present generic but localized text instead of label text that would not be understood by the user. Suggested generic text (to be suitably localized) is provided by <a href="#table-1">Table 1</a> in the <a href="#challenge-captcha">CAPTCHAs</a> section of this document.</p>
+<h2 id="sec">10.
+       Security Considerations<a class="anchor-link" href="#sec"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <p class="" style="">The use of CAPTCHAs is not a panacea, and should be combined with other anti-abuse mechanisms, such as those described in <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0161.html">Abuse Reporting (XEP-0161)</a></span>  [<a href="#nt-idm45465241002432">17</a>] and <span class="ref">XEP-0205</span>. For example, the task of finding solutions to CAPTCHAs and other computational puzzles is becoming easier for computer programs, and in any case can be farmed out to third parties. Therefore challengers should limit the number of triggering stanzas (e.g., registration attempts, subscription requests, or chatroom joins) allowed per JabberID or IP address during any given time period, and may simply refuse repeated stanzas by terminating an XML stream with a &lt;policy-violation/&gt; stream error or returning a &lt;not-acceptable/&gt; stanza error as appropriate. In addition, a challenger should feel free to deploy additional anti-abuse mechanisms as needed.</p>
+<h2 id="iana">11.
+       IANA Considerations<a class="anchor-link" href="#iana"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <p class="" style="">This document requires no interaction with the <span class="ref" style=""><a href="http://www.iana.org/">Internet Assigned Numbers Authority (IANA)</a></span>  [<a href="#nt-idm45465240818688">27</a>]. </p>
+<h2 id="registrar">12.
+       XMPP Registrar Considerations<a class="anchor-link" href="#registrar"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <div class="indent"><h3 id="ns">12.1 Protocol Namespaces<a class="anchor-link" href="#ns"><abbr title="Link to this point in the document">¶</abbr></a></h3>
+    <p class="" style="">The <span class="ref" style=""><a href="https://xmpp.org/registrar/">XMPP Registrar</a></span>  [<a href="#nt-idm45465240810464">28</a>] includes "urn:xmpp:captcha" in its registry of protocol namespaces (see &lt;<a href="https://xmpp.org/registrar/namespaces.html">https://xmpp.org/registrar/namespaces.html</a>&gt;).</p>
+  </div>
+  <div class="indent"><h3 id="registrar-formtypes">12.2 Field Standardization<a class="anchor-link" href="#registrar-formtypes"><abbr title="Link to this point in the document">¶</abbr></a></h3>
+    <div class="indent"><h4 id="registrar-formtypes-captcha">12.2.1 CAPTCHA FORM_TYPE<a class="anchor-link" href="#registrar-formtypes-captcha"><abbr title="Link to this point in the document">¶</abbr></a></h4>
+      <p class="" style="">The <span class="ref">XMPP Registrar</span> registers following FORM_TYPE. Additional fields might be defined in future submissions.</p>
+      <figure class="code"><figcaption></figcaption><pre class="prettyprint">
+&lt;form_type&gt;
+  &lt;name&gt;urn:xmpp:captcha&lt;/name&gt;
+  &lt;doc&gt;XEP-0158&lt;/doc&gt;
+  &lt;desc&gt;Forms enabling the use of CAPTCHAs.&lt;/desc&gt;
+  &lt;field
+      var='answers'
+      type='hidden'
+      label='number of answers required'/&gt;
+  &lt;field
+      var='audio_recog'
+      type='text-single'
+      label='text associated with a sound'/&gt;
+  &lt;field
+      var='challenge'
+      type='hidden'
+      label='challenge ID'/&gt;
+  &lt;field
+      var='from'
+      type='hidden'
+      label='to attribute of stanza that triggered challenge'/&gt;
+  &lt;field
+      var='ocr'
+      type='text-single'
+      label='code appearing in an image'/&gt;
+  &lt;field
+      var='picture_q'
+      type='text-single'
+      label='answer associated with a picture'/&gt;
+  &lt;field
+      var='picture_recog'
+      type='text-single'
+      label='text associated with a picture'/&gt;
+  &lt;field
+      var='qa'
+      type='text-single'
+      label='answer to a question'/&gt;
+  &lt;field
+      var='SHA-256'
+      type='text-single'
+      label='least significant bits of SHA-256 hash of text should equal hexadecimal label'/&gt;
+  &lt;field
+      var='sid'
+      type='hidden'
+      label='stanza ID'/&gt;
+  &lt;field
+      var='speech_q'
+      type='text-single'
+      label='answer associated with speech'/&gt;
+  &lt;field
+      var='speech_recog'
+      type='text-single'
+      label='text associated with speech'/&gt;
+  &lt;field
+      var='video_q'
+      type='text-single'
+      label='answer associated with a video'/&gt;
+  &lt;field
+      var='video_recog'
+      type='text-single'
+      label='text associated with a video'/&gt;
+&lt;/form_type&gt;
+</pre></figure>
+    </div>
+    <div class="indent"><h4 id="registrar-formtypes-register">12.2.2 jabber:iq:register FORM_TYPE<a class="anchor-link" href="#registrar-formtypes-register"><abbr title="Link to this point in the document">¶</abbr></a></h4>
+      <p class="" style="">The <span class="ref">XMPP Registrar</span> registers the following fields for the existing jabber:iq:register FORM_TYPE. Additional fields might be defined in future submissions.</p>
+      <figure class="code"><figcaption></figcaption><pre class="prettyprint">
+&lt;form_type&gt;
+  &lt;name&gt;jabber:iq:register&lt;/name&gt;
+  &lt;doc&gt;XEP-0077&lt;/doc&gt;
+  &lt;field
+      var='answers'
+      type='hidden'
+      label='number of answers required'/&gt;
+  &lt;field
+      var='audio_recog'
+      type='text-single'
+      label='text associated with a sound'/&gt;
+  &lt;field
+      var='challenge'
+      type='hidden'
+      label='challenge ID'/&gt;
+  &lt;field
+      var='ocr'
+      type='text-single'
+      label='code appearing in an image'/&gt;
+  &lt;field
+      var='picture_q'
+      type='text-single'
+      label='answer associated with a picture'/&gt;
+  &lt;field
+      var='picture_recog'
+      type='text-single'
+      label='text associated with a picture'/&gt;
+  &lt;field
+      var='qa'
+      type='text-single'
+      label='answer to a question'/&gt;
+  &lt;field
+      var='SHA-256'
+      type='text-single'
+      label='least significant bits of SHA-256 hash of text should equal hexadecimal label'/&gt;
+  &lt;field
+      var='sid'
+      type='hidden'
+      label='stanza ID'/&gt;
+  &lt;field
+      var='speech_q'
+      type='text-single'
+      label='answer associated with speech'/&gt;
+  &lt;field
+      var='speech_recog'
+      type='text-single'
+      label='text associated with speech'/&gt;
+  &lt;field
+      var='video_q'
+      type='text-single'
+      label='answer associated with a video'/&gt;
+  &lt;field
+      var='video_recog'
+      type='text-single'
+      label='text associated with a video'/&gt;
+&lt;/form_type&gt;
+</pre></figure>
+    </div>
+  </div>
+<h2 id="schema">13.
+       XML Schema<a class="anchor-link" href="#schema"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <figure class="code"><figcaption></figcaption><pre class="prettyprint">
+&lt;?xml version='1.0' encoding='UTF-8'?&gt;
+
+&lt;xs:schema
+    xmlns:xs='http://www.w3.org/2001/XMLSchema'
+    targetNamespace='urn:xmpp:captcha'
+    xmlns='urn:xmpp:captcha'
+    elementFormDefault='qualified'&gt;
+
+  &lt;xs:annotation&gt;
+    &lt;xs:documentation&gt;
+      The protocol documented by this schema is defined in
+      XEP-0158: http://xmpp.org/extensions/xep-0158.html
+    &lt;/xs:documentation&gt;
+  &lt;/xs:annotation&gt;
+
+  &lt;xs:import namespace='jabber:x:data'
+             schemaLocation='http://xmpp.org/schemas/x-data.xsd'/&gt;
+
+  &lt;xs:element name='captcha'&gt;
+    &lt;xs:complexType&gt;
+      &lt;xs:sequence xmlns:xdata='jabber:x:data'&gt;
+        &lt;xs:element ref='xdata:x' minOccurs='1' maxOccurs='1'/&gt;
+      &lt;/xs:sequence&gt;
+    &lt;/xs:complexType&gt;
+  &lt;/xs:element&gt;
+
+&lt;/xs:schema&gt;
+</pre></figure>
+
+<h2 id="open">14.
+       Open Issues<a class="anchor-link" href="#open"><abbr title="Link to this point in the document">¶</abbr></a></h2>
+  <p class="" style="">Another protocol could allow users to edit the challenges their server will make on their behalf. For example, the number of SHA-256 bits, a personal or original question and answer, a picture, a video, or a sound recording. Of course Aunt Tillie would typically use this feature only if she was plagued by abusive traffic.</p>
+<hr><a name="appendices"></a><h2>Appendices</h2><h3 id="appendix-docinfo">Appendix A: Document Information<a class="anchor-link" href="#appendix-docinfo"><abbr title="Link to this point in the document">¶</abbr></a></h3><dl class="compact"><dt>Series</dt><dd><a href="https://xmpp.org/extensions/">XEP</a></dd><dt>Number</dt><dd>0158</dd><dt>Publisher</dt><dd><a href="/xsf/">XMPP Standards Foundation</a></dd><dt>Status</dt><dd><a href="https://xmpp.org/extensions/xep-0001.html#states-Draft">Stable</a></dd><dt>Type</dt><dd><a href="https://xmpp.org/extensions/xep-0001.html#types-Standards%20Track">Standards Track</a></dd><dt>Version</dt><dd>1.0.1</dd><dt>Last Updated</dt><dd>2019-11-07</dd><dt>Approving Body</dt><dd><a href="https://xmpp.org/council/">XMPP Council</a></dd><dt>Dependencies</dt><dd>XMPP Core, XMPP IM, <a href="xep-0004.html">XEP-0004</a>, <a href="xep-0066.html">XEP-0066</a>, <a href="xep-0221.html">XEP-0221</a></dd><dt>Supersedes</dt><dd>None</dd><dt>Superseded By</dt><dd>None</dd><dt>Short Name</dt><dd>captcha</dd><dt>Schema</dt><dd>
+        &lt;<a href="http://xmpp.org/schemas/captcha.xsd">http://xmpp.org/schemas/captcha.xsd</a>&gt;<br></dd><dt>Source Control</dt><dd><a class="standardsButton" href="https://github.com/xsf/xeps/blob/master/xep-0158.xml">HTML</a></dd></dl><p>
+          This document in other formats:
+          <a class="standardsButton" href="https://xmpp.org/extensions/xep-0158.xml">XML</a> 
+          <a class="standardsButton" href="https://xmpp.org/extensions/xep-0158.pdf">PDF</a></p><h3 id="appendix-authorinfo">Appendix B: Author Information<a class="anchor-link" href="#appendix-authorinfo"><abbr title="Link to this point in the document">¶</abbr></a></h3><h5>Ian Paterson</h5><dl class="compact"><dt>Email</dt><dd><a href="mailto:ian.paterson@clientside.co.uk">ian.paterson@clientside.co.uk</a></dd><dt>JabberID</dt><dd><a href="xmpp:ian@zoofy.com">ian@zoofy.com</a></dd></dl><h5>Peter Saint-Andre</h5><dl class="compact"><dt>Email</dt><dd><a href="mailto:stpeter@stpeter.im">stpeter@stpeter.im</a></dd><dt>JabberID</dt><dd><a href="xmpp:stpeter@jabber.org">stpeter@jabber.org</a></dd><dt>URI</dt><dd><a href="https://stpeter.im/">https://stpeter.im/</a></dd></dl><h3 id="appendix-legal">Appendix C: Legal Notices<a class="anchor-link" href="#appendix-legal"><abbr title="Link to this point in the document">¶</abbr></a></h3><div class="indent"><h4>Copyright</h4><p>This XMPP Extension Protocol is copyright © 1999 – 2024 by the <a href="https://xmpp.org/">XMPP Standards Foundation</a> (XSF).</p><h4>Permissions</h4><p>Permission is hereby granted, free of charge, to any person obtaining a copy of this specification (the "Specification"), to make use of the Specification without restriction, including without limitation the rights to implement the Specification in a software program, deploy the Specification in a network service, and copy, modify, merge, publish, translate, distribute, sublicense, or sell copies of the Specification, and to permit persons to whom the Specification is furnished to do so, subject to the condition that the foregoing copyright notice and this permission notice shall be included in all copies or substantial portions of the Specification. Unless separate permission is granted, modified works that are redistributed shall not contain misleading information regarding the authors, title, number, or publisher of the Specification, and shall not claim endorsement of the modified works by the authors, any organization or project to which the authors belong, or the XMPP Standards Foundation.</p><h4>Disclaimer of Warranty</h4><p class="box info">## NOTE WELL: This Specification is provided on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. ##</p><h4>Limitation of Liability</h4><p>In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall the XMPP Standards Foundation or any author of this Specification be liable for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising from, out of, or in connection with the Specification or the implementation, deployment, or other use of the Specification (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if the XMPP Standards Foundation or such author has been advised of the possibility of such damages.</p><h4>IPR Conformance</h4><p>This XMPP Extension Protocol has been contributed in full conformance with the XSF's Intellectual Property Rights Policy (a copy of which can be found at &lt;<a href="https://xmpp.org/about/xsf/ipr-policy">https://xmpp.org/about/xsf/ipr-policy</a>&gt; or obtained by writing to XMPP Standards Foundation, P.O. Box 787, Parker, CO 80134 USA).</p><h4>Visual Presentation</h4><p>The HTML representation (you are looking at) is maintained by the XSF. It is based on the <a href="http://yaml.de">YAML CSS Framework</a>, which is licensed under the terms of the <a href="https://creativecommons.org/licenses/by/2.0/">CC-BY-SA 2.0</a> license.</p></div><h3 id="appendix-xmpp">Appendix D: Relation to XMPP<a class="anchor-link" href="#appendix-xmpp"><abbr title="Link to this point in the document">¶</abbr></a></h3><p class="indent">The Extensible Messaging and Presence Protocol (XMPP) is defined in the XMPP Core (RFC 6120) and XMPP IM (RFC 6121) specifications contributed by the XMPP Standards Foundation to the Internet Standards Process, which is managed by the Internet Engineering Task Force in accordance with RFC 2026. Any protocol defined in this document has been developed outside the Internet Standards Process and is to be understood as an extension to XMPP rather than as an evolution, development, or modification of XMPP itself.</p><h3 id="appendix-discuss">Appendix E: Discussion Venue<a class="anchor-link" href="#appendix-discuss"><abbr title="Link to this point in the document">¶</abbr></a></h3><p class="indent">The primary venue for discussion of XMPP Extension Protocols is the &lt;<a href="https://mail.jabber.org/mailman/listinfo/standards">standards@xmpp.org</a>&gt; discussion list.</p><p class="indent">Discussion on other xmpp.org discussion lists might also be appropriate; see &lt;<a href="https://xmpp.org/community/">https://xmpp.org/community/</a>&gt; for a complete list.</p><p class="indent">Errata can be sent to &lt;<a href="mailto:editor@xmpp.org">editor@xmpp.org</a>&gt;.</p><h3 id="appendix-conformance">Appendix F: Requirements Conformance<a class="anchor-link" href="#appendix-conformance"><abbr title="Link to this point in the document">¶</abbr></a></h3><p class="indent">
+          The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT",
+          "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED",
+          "MAY", and "OPTIONAL" in this document are to be interpreted as
+          described in <a href="https://tools.ietf.org/rfc/bcp/bcp14.txt">BCP 14</a>
+          [<a href="https://www.ietf.org/rfc/rfc2119.txt">RFC2119</a>]
+          [<a href="https://tools.ietf.org/rfc/rfc8174.txt">RFC8174</a>] when,
+          and only when, they appear in all capitals, as shown here.
+        </p><h3 id="appendix-notes">Appendix G: Notes<a class="anchor-link" href="#appendix-notes"><abbr title="Link to this point in the document">¶</abbr></a></h3><div class="indent"><p><a name="nt-idm45465241141120">1</a>. RFC 6120: Extensible Messaging and Presence Protocol (XMPP): Core &lt;<a href="http://tools.ietf.org/html/rfc6120">http://tools.ietf.org/html/rfc6120</a>&gt;.</p><p><a name="nt-idm45465241135936">2</a>. RFC 6121: Extensible Messaging and Presence Protocol (XMPP): Instant Messaging and Presence &lt;<a href="http://tools.ietf.org/html/rfc6121">http://tools.ietf.org/html/rfc6121</a>&gt;.</p><p><a name="nt-idm45465241128832">3</a>. Hashcash &lt;<a href="http://hashcash.org/">http://hashcash.org/</a>&gt;.</p><p><a name="nt-idm45465241122736">4</a>. XEP-0077: In-Band Registration &lt;<a href="https://xmpp.org/extensions/xep-0077.html">https://xmpp.org/extensions/xep-0077.html</a>&gt;.</p><p><a name="nt-idm45465241113936">5</a>. XEP-0045: Multi-User Chat &lt;<a href="https://xmpp.org/extensions/xep-0045.html">https://xmpp.org/extensions/xep-0045.html</a>&gt;.</p><p><a name="nt-idm45465241117392">6</a>. XEP-0016: Privacy Lists &lt;<a href="https://xmpp.org/extensions/xep-0016.html">https://xmpp.org/extensions/xep-0016.html</a>&gt;.</p><p><a name="nt-idm45465241109360">7</a>. XEP-0159: SPIM-Blocking Control &lt;<a href="https://xmpp.org/extensions/xep-0159.html">https://xmpp.org/extensions/xep-0159.html</a>&gt;.</p><p><a name="nt-idm45465241100096">8</a>. Inaccessibility of Visually-Oriented Anti-Robot Tests &lt;<a href="http://www.w3.org/TR/turingtest/">http://www.w3.org/TR/turingtest/</a>&gt;.</p><p><a name="nt-idm45465241086704">9</a>. XEP-0004: Data Forms &lt;<a href="https://xmpp.org/extensions/xep-0004.html">https://xmpp.org/extensions/xep-0004.html</a>&gt;.</p><p><a name="nt-idm45465241073040">10</a>. XEP-0066: Out of Band Data &lt;<a href="https://xmpp.org/extensions/xep-0066.html">https://xmpp.org/extensions/xep-0066.html</a>&gt;.</p><p><a name="nt-idm45465241077152">11</a>. Inclusion of a CAPTCHA form not only makes it possible to flexibly support or require a large number of challenge types, but also enables constrained clients to respond to challenges (e.g., mobile phone clients that cannot present web pages, or clients on XMPP-only networks).</p><p><a name="nt-idm45465241068512">12</a>. XEP-0068: Field Data Standardization for Data Forms &lt;<a href="https://xmpp.org/extensions/xep-0068.html">https://xmpp.org/extensions/xep-0068.html</a>&gt;.</p><p><a name="nt-idm45465241058832">13</a>. XEP-0221: Data Forms Media Element &lt;<a href="https://xmpp.org/extensions/xep-0221.html">https://xmpp.org/extensions/xep-0221.html</a>&gt;.</p><p><a name="nt-idm45465241052640">14</a>. XEP-0231: Bits of Binary &lt;<a href="https://xmpp.org/extensions/xep-0231.html">https://xmpp.org/extensions/xep-0231.html</a>&gt;.</p><p><a name="nt-idm45465242439952">15</a>. Otherwise the user's presence would be disclosed, or a robot might dupe the user into providing answers to other people's challenges!</p><p><a name="nt-idm45465241012800">16</a>. If the challenger is a client then it SHOULD be careful not to leak information about the presence of the sender and reply to potentially bogus challenge responses with exactly the same XML that its server would send if the sender were offline.</p><p><a name="nt-idm45465241024064">17</a>. If a large proportion of the responses a server is receiving from another IP are incorrect then it SHOULD inform the administrator of the other server using the protocol specified in <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0161.html">Abuse Reporting (XEP-0161)</a></span>  [<a href="#nt-idm45465241002432">18</a>] or <span class="ref" style=""><a href="https://xmpp.org/extensions/xep-0236.html">Abuse Reporting (XEP-0236)</a></span>  [<a href="#nt-idm45465240993008">19</a>]. It SHOULD also automatically block all stanzas from the abusive user, users, server or IP.</p><p><a name="nt-idm45465241002432">18</a>. XEP-0161: Abuse Reporting &lt;<a href="https://xmpp.org/extensions/xep-0161.html">https://xmpp.org/extensions/xep-0161.html</a>&gt;.</p><p><a name="nt-idm45465240993008">19</a>. XEP-0236: Abuse Reporting &lt;<a href="https://xmpp.org/extensions/xep-0236.html">https://xmpp.org/extensions/xep-0236.html</a>&gt;.</p><p><a name="nt-idm45465240960128">20</a>. A CPU-constrained client could ask a faster computer (e.g., its server) to perform a Hashcash challenge for it.</p><p><a name="nt-idm45465240950576">21</a>. The hope is that the extra CPU usage will often be noticed by the owners of the zombie machines, who will be more likely to fix them.</p><p><a name="nt-idm45465240943088">22</a>. Secure Hash Standard: Federal Information Processing Standards Publication 180-2  &lt;<a href="http://csrc.nist.gov/publications/fips/fips180-2/fips180-2withchangenotice.pdf">http://csrc.nist.gov/publications/fips/fips180-2/fips186-2withchangenotice.pdf</a>&gt;.</p><p><a name="nt-idm45465240932912">23</a>. Audio CAPTCHAs typically require challengers to provide at least the 'audio/x-wav' MIME-type (with the PCM codec) because more efficient patent-free formats are often not supported by constrained clients. It is RECOMMENDED that challengers provide more compact formats (like Ogg Speex or MP3) too.</p><p><a name="nt-idm45465240930976">24</a>. The 'boolean' and 'list-single' field types would make it trivial for a robot to provide a correct response at least some of the time.</p><p><a name="nt-idm45465240865584">25</a>. See PWNtcha &lt;<a href="http://sam.zoy.org/pwntcha/">http://sam.zoy.org/pwntcha/</a>&gt; for some example OCR CAPTCHA images.</p><p><a name="nt-idm45465240843632">26</a>. XEP-0205: Best Practices to Discourage Denial of Service Attacks &lt;<a href="https://xmpp.org/extensions/xep-0205.html">https://xmpp.org/extensions/xep-0205.html</a>&gt;.</p><p><a name="nt-idm45465240818688">27</a>. The Internet Assigned Numbers Authority (IANA) is the central coordinator for the assignment of unique parameter values for Internet protocols, such as port numbers and URI schemes. For further information, see &lt;<a href="http://www.iana.org/">http://www.iana.org/</a>&gt;.</p><p><a name="nt-idm45465240810464">28</a>. The XMPP Registrar maintains a list of reserved protocol namespaces as well as registries of parameters used in the context of XMPP extension protocols approved by the XMPP Standards Foundation. For further information, see &lt;<a href="https://xmpp.org/registrar/">https://xmpp.org/registrar/</a>&gt;.</p></div><h3 id="appendix-revs">Appendix H: Revision History<a class="anchor-link" href="#appendix-revs"><abbr title="Link to this point in the document">¶</abbr></a></h3><p>Note: Older versions of this specification might be available at <a href="https://xmpp.org/extensions/attic/">https://xmpp.org/extensions/attic/</a></p><ol class="revision-history"><li id="revision-history-v1.0.1"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0158-1.0.1.html">1.0.1</a> (2019-11-07)<a class="anchor-link" href="#revision-history-v1.0.1"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Use the correct FORM_TYPE for extended IBR, and use a proper MUC join as an example. Also fix typos.</p><div class="revision-author">egp, mb</div></li><li id="revision-history-v1.0"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0158-1.0.html">1.0</a> (2008-09-03)<a class="anchor-link" href="#revision-history-v1.0"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Per a vote of the XMPP Council, advanced status to Draft; concurrently, the XMPP Registrar issued the urn:xmpp:captcha namespace; also changed element name from challenge to captcha in order to match the namespace name.</p><div class="revision-author">psa</div></li><li id="revision-history-v0.11"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0158-0.11.html">0.11</a> (2008-08-06)<a class="anchor-link" href="#revision-history-v0.11"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Further modified examples to track changes to XEP-0231.</p><div class="revision-author">psa</div></li><li id="revision-history-v0.10"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0158-0.10.html">0.10</a> (2008-08-06)<a class="anchor-link" href="#revision-history-v0.10"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Modified examples to track changes to XEP-0231; to avoid confusion with cid URIs, changed name of challenge ID form field from cid to challenge.</p><div class="revision-author">psa</div></li><li id="revision-history-v0.9"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0158-0.9.html">0.9</a> (2008-05-12)<a class="anchor-link" href="#revision-history-v0.9"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Specified that cid field is required; more clearly defined structure of challenge stanza; added several security considerations; corrected several errors in the text and examples.</p><div class="revision-author">psa</div></li><li id="revision-history-v0.8"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0158-0.8.html">0.8</a> (2008-05-12)<a class="anchor-link" href="#revision-history-v0.8"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Moved text regarding labels to new internationalization considerations section; removed necessity that ID of IQ-set shall match ID of challenge, since this is not consistent with existing usage that IDs are generated by the sender of an IQ.</p><div class="revision-author">psa</div></li><li id="revision-history-v0.7"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0158-0.7.html">0.7</a> (2008-04-28)<a class="anchor-link" href="#revision-history-v0.7"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Generalized text to cover abuse rather than just spim; modified temporary namespace to adhere to XMPP Registrar procedures; added use case for joining multi-user chat rooms.</p><div class="revision-author">psa</div></li><li id="revision-history-v0.6"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0158-0.6.html">0.6</a> (2007-07-11)<a class="anchor-link" href="#revision-history-v0.6"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Moved media element definition to XEP-0221; consistently used the terms sender and challenger rather than client and entity; modified provisional namespaces to adhere to XMPP Registrar policies; completed editorial review.</p><div class="revision-author">psa/ip</div></li><li id="revision-history-v0.5"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0158-0.5.html">0.5</a> (2006-10-30)<a class="anchor-link" href="#revision-history-v0.5"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Added reference to SPIM Reporting.</p><div class="revision-author">ip</div></li><li id="revision-history-v0.4"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0158-0.4.html">0.4</a> (2005-09-30)<a class="anchor-link" href="#revision-history-v0.4"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Required WAV instead of MP3 for audio CAPTCHAs; minor corrections.</p><div class="revision-author">ip</div></li><li id="revision-history-v0.3"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0158-0.3.html">0.3</a> (2005-09-28)<a class="anchor-link" href="#revision-history-v0.3"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Added more CAPTCHA types and the legacy question and answer section.</p><div class="revision-author">ip</div></li><li id="revision-history-v0.2"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0158-0.2.html">0.2</a> (2005-09-14)<a class="anchor-link" href="#revision-history-v0.2"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Minor fixes.</p><div class="revision-author">ip</div></li><li id="revision-history-v0.1"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0158-0.1.html">0.1</a> (2005-09-14)<a class="anchor-link" href="#revision-history-v0.1"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">Initial version.</p><div class="revision-author">ip</div></li><li id="revision-history-v0.0.1"><div class="revision-head">Version <a href="https://xmpp.org/extensions/attic/xep-0158-0.0.1.html">0.0.1</a> (2005-09-07)<a class="anchor-link" href="#revision-history-v0.0.1"><abbr title="Link to this point in the document">¶</abbr></a></div><p class="" style="">First draft.</p><div class="revision-author">ip</div></li></ol><h3 id="appendix-biblatex">Appendix I: Bib(La)TeX Entry</h3><pre>
+@report{paterson2005captcha,
+  title = {CAPTCHA Forms},
+  author = {Paterson, Ian and Saint-Andre, Peter},
+  type = {XEP},
+  number = {0158},
+  version = {1.0.1},
+  institution = {XMPP Standards Foundation},
+  url = {https://xmpp.org/extensions/xep-0158.html},
+  date = {2005-09-07/2019-11-07},
+}</pre><p>END</p></body></html>

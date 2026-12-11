@@ -3,8 +3,62 @@
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <ranges>
+
+#include <cctype>
+
+#include <fmt/core.h>
+#include <openssl/evp.h>
+
 #include "xmpp/iq_registration.hh"
+
+namespace {
+
+    // Local Base64 decode (same EVP_DecodeBlock approach as message_bob.cpp).
+    [[nodiscard]] std::vector<std::uint8_t> decode_b64(std::string_view encoded)
+    {
+        std::string clean;
+        clean.reserve(encoded.size());
+        for (const char c : encoded)
+        {
+            if (c != '\n' && c != '\r' && c != ' ' && c != '\t')
+                clean += c;
+        }
+        if (clean.empty())
+            return {};
+        std::vector<std::uint8_t> buf(clean.size() * 3 / 4 + 4, 0);
+        const int written = EVP_DecodeBlock(
+            buf.data(), reinterpret_cast<const unsigned char *>(clean.data()),
+            static_cast<int>(clean.size()));
+        if (written <= 0)
+            return {};
+        std::size_t out_len = static_cast<std::size_t>(written);
+        if (clean.back() == '=')
+        {
+            --out_len;
+            if (clean.size() >= 2 && clean[clean.size() - 2] == '=')
+                --out_len;
+        }
+        buf.resize(out_len);
+        return buf;
+    }
+
+    [[nodiscard]] std::string_view extension_for_mime(std::string_view mime)
+    {
+        if (mime == "image/png")
+            return ".png";
+        if (mime == "image/jpeg" || mime == "image/jpg")
+            return ".jpg";
+        if (mime == "image/gif")
+            return ".gif";
+        if (mime == "image/webp")
+            return ".webp";
+        return ".bin";
+    }
+
+} // namespace
 
 namespace xmpp {
 auto muc_registration_form(StanzaView query, std::string_view nickname)
@@ -53,6 +107,56 @@ auto registration_form(StanzaView query, std::string_view username, std::string_
     auto form = parse_data_form(x);
     if (!form) return std::unexpected(form.error());
     if (form->type != "form") return std::unexpected("Expected a registration input form");
+
+    // XEP-0158 Extended IBR (e.g. ejabberd): the challenge image arrives as a
+    // BoB <data> sibling of the form, referenced by the media field's cid:.
+    // Registration runs pre-auth without an account, so BoB IQ fetching is
+    // unavailable — materialize the inline data to a temp file instead and
+    // point the media URI at it (the form editor's icat fallback reads paths).
+    {
+        std::string challenge =
+            std::ranges::fold_left(form->fields, std::string{},
+                [](std::string acc, const data_form_field &f) {
+                    return f.var == "challenge" && !f.values.empty()
+                        ? f.values.front() : std::move(acc);
+                });
+        for (char &c : challenge)
+        {
+            if (!std::isalnum(static_cast<unsigned char>(c)) && c != '-' && c != '_')
+                c = '_';
+        }
+        if (challenge.empty())
+            challenge = "challenge";
+
+        for (auto &field : form->fields)
+        {
+            if (!field.media_uri.starts_with("cid:"))
+                continue;
+            const std::string cid = field.media_uri.substr(4);
+            for (const auto &child : query)
+            {
+                if (child.name() != "data"
+                    || child.xmlns() != "urn:xmpp:bob"
+                    || child.attr_string("cid") != cid)
+                    continue;
+                auto bytes = decode_b64(child.text());
+                if (bytes.empty())
+                    break;
+                const std::string mime = child.attr_string("type");
+                const auto path = std::filesystem::temp_directory_path()
+                    / fmt::format("xepher-captcha-{}{}", challenge,
+                                  extension_for_mime(mime));
+                std::ofstream out(path, std::ios::binary);
+                if (!out)
+                    break;
+                out.write(reinterpret_cast<const char *>(bytes.data()),
+                          static_cast<std::streamsize>(bytes.size()));
+                if (out)
+                    field.media_uri = path.string();
+                break;
+            }
+        }
+    }
     for (auto &field : form->fields) {
         if (!field.editable()) continue;
         if (field.var == "password") field.type = "text-private";
