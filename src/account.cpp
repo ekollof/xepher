@@ -1353,20 +1353,25 @@ void weechat::account::build_and_publish_post(const xepher::pending_feed_post &p
         .publish(stanza::xep0060::publish(target_node)
             .item(stanza::xep0060::item().id(item_uuid).payload(entry_spec)));
 
-    // publish-options (only when access_open)
-    if (access_open)
+    // publish-options: with --open (access model) or for gallery posts
+    // (so a fresh gallery node gets the gallery type, §5.3). Base profile
+    // §5.1.1 MUSTs (persist/max/notify_retract) + SHOULDs (deliver_payloads
+    // false, send_last_published_item never).
+    if (access_open || post.gallery)
     {
         auto form = stanza::xep0004::form("submit")
             .add_hidden("FORM_TYPE",
                         "http://jabber.org/protocol/pubsub#publish-options")
-            .add_text("pubsub#access_model", "open")
-            // XEP-0472 §5.1.1 Base profile MUST requirements for social feed nodes
             .add_text("pubsub#type",          post.gallery
                         ? "urn:xmpp:pubsub-social-feed:gallery:1"
                         : "urn:xmpp:microblog:0")
             .add_text("pubsub#persist_items", "true")
             .add_text("pubsub#max_items",     "max")
-            .add_text("pubsub#notify_retract","true");
+            .add_text("pubsub#notify_retract","true")
+            .add_text("pubsub#deliver_payloads", "false")
+            .add_text("pubsub#send_last_published_item", "never");
+        if (access_open)
+            form.add_text("pubsub#access_model", "open");
 
         pubsub_el.publish_options(stanza::xep0060::publish_options()
             .child_spec(form));
