@@ -19,6 +19,8 @@ namespace xmpp {
         std::string locality;
         std::string region;
         std::string country;
+        std::string countrycode;
+        std::string postalcode;
         std::string text;
         std::string timestamp;
 

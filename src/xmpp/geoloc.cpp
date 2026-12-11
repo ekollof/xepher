@@ -19,6 +19,8 @@ namespace xmpp {
         loc.locality  = geoloc_el.child("locality").text();
         loc.region    = geoloc_el.child("region").text();
         loc.country   = geoloc_el.child("country").text();
+        loc.countrycode = geoloc_el.child("countrycode").text();
+        loc.postalcode  = geoloc_el.child("postalcode").text();
         loc.text      = geoloc_el.child("text").text();
         loc.timestamp = geoloc_el.child("timestamp").text();
         return loc;

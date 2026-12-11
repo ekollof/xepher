@@ -199,7 +199,8 @@ int command__mood(const void *pointer, void *data,
 }
 
 // XEP-0080 §4: publish own location to the PEP geoloc node.
-//   /geoloc <lat,lon> [description...]   publish location (with timestamp)
+//   /geoloc <lat,lon> [--locality X] [--region Y] [--country Z]
+//                     [--countrycode CC] [--postalcode PC] [description...]
 //   /geoloc off                          publish empty <geoloc/> (stop)
 int command__geoloc(const void *pointer, void *data,
                     struct t_gui_buffer *buffer, int argc,
@@ -228,7 +229,9 @@ int command__geoloc(const void *pointer, void *data,
     if (argc < 2)
     {
         ui->printf_error(fmt::format(
-            "{}: usage: /geoloc <lat,lon> [description...] | /geoloc off",
+            "{}: usage: /geoloc <lat,lon> [--locality X] [--region Y] "
+            "[--country Z] [--countrycode CC] [--postalcode PC] "
+            "[description...] | /geoloc off",
             WEECHAT_XMPP_PLUGIN_NAME));
         return WEECHAT_RC_OK;
     }
@@ -265,14 +268,90 @@ int command__geoloc(const void *pointer, void *data,
             return WEECHAT_RC_OK;
         }
 
+        // Optional civil-location flags before the free-text description:
+        //   --locality X --region Y --country Z --countrycode CC
+        //   --postalcode PC [--] [description...]
+        // Both "--flag value" and "--flag=value" forms are accepted.
+        std::string locality, region, country, countrycode, postalcode;
+        int idx = 2;
+        auto flag_value = [&](std::string_view flag) -> std::optional<std::string> {
+            if (idx >= argc)
+                return std::nullopt;
+            const std::string_view tok(argv[idx]);
+            if (tok == flag)
+            {
+                if (idx + 1 >= argc)
+                    return std::nullopt;
+                std::string v = argv[idx + 1];
+                idx += 2;
+                return v;
+            }
+            const std::string prefix = fmt::format("{}=", flag);
+            if (tok.starts_with(prefix))
+            {
+                ++idx;
+                return std::string(tok.substr(prefix.size()));
+            }
+            return std::nullopt;
+        };
+        auto take_flag = [&](std::string_view flag, std::string &out) -> bool {
+            if (auto v = flag_value(flag); v)
+            {
+                out = *v;
+                return true;
+            }
+            return false;
+        };
+        // Distinguish "flag present but missing value" (usage error) from
+        // "no flag": re-check the current token shape.
+        auto flag_present = [&](std::string_view flag) {
+            if (idx >= argc)
+                return false;
+            const std::string_view tok(argv[idx]);
+            return tok == flag || tok.starts_with(fmt::format("{}=", flag));
+        };
+        bool missing_value = false;
+        for (auto [flag, out] : std::array<std::pair<std::string_view, std::string *>, 5>{
+                 {{"--locality", &locality}, {"--region", &region},
+                  {"--country", &country}, {"--countrycode", &countrycode},
+                  {"--postalcode", &postalcode}}})
+        {
+            if (flag_present(flag) && !take_flag(flag, *out))
+                missing_value = true;
+        }
+        if (missing_value)
+        {
+            ui->printf_error(fmt::format(
+                "{}: usage: /geoloc <lat,lon> [--locality X] [--region Y] "
+                "[--country Z] [--countrycode CC] [--postalcode PC] "
+                "[description...] | /geoloc off",
+                WEECHAT_XMPP_PLUGIN_NAME));
+            return WEECHAT_RC_OK;
+        }
+        if (idx < argc && std::string_view(argv[idx]) == "--")
+            ++idx;
+
         const std::string ts =
             fmt::format("{:%Y-%m-%dT%H:%M:%SZ}",
                         fmt::gmtime(std::time(nullptr)));
-        payload.lat(lat_sv).lon(lon_sv).timestamp(ts);
-        if (argc >= 3)
-            payload.text(std::string_view(argv_eol[2]));
+        payload.lat(lat_sv).lon(lon_sv);
+        if (!locality.empty()) payload.locality(locality);
+        if (!region.empty()) payload.region(region);
+        if (!country.empty()) payload.country(country);
+        if (!countrycode.empty()) payload.countrycode(countrycode);
+        if (!postalcode.empty()) payload.postalcode(postalcode);
+        if (idx < argc)
+            payload.text(std::string_view(argv_eol[idx]));
+        payload.timestamp(ts);
+
         coords_desc =
             fmt::format("location published: {},{}", lat_sv, lon_sv);
+        if (!locality.empty())
+            coords_desc += fmt::format(" — {}", locality);
+        else if (!region.empty())
+            coords_desc += fmt::format(" — {}", region);
+        if (!country.empty())
+            coords_desc += fmt::format(", {}", country);
     }
 
     auto item = stanza::xep0060::item().payload(payload);

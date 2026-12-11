@@ -5308,3 +5308,34 @@ TEST_CASE("presence show/status/priority builders")
     CHECK(xml.contains("to=\"coven@chat.shakespeare.lit/oldhag\""));
 }
 
+TEST_CASE("XEP-0080 civil location fields build and parse")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    stanza::xep0080::geoloc payload;
+    payload.lat("48.171761").lon("-3.3667986")
+        .locality("Rennes").region("Brittany").country("France")
+        .countrycode("FR").postalcode("35000")
+        .text("Away for the weekend")
+        .timestamp("2026-12-11T12:00:00Z");
+
+    auto built = payload.build(env.ctx);
+    const std::string xml = stanza_to_xml(env.ctx, built.get());
+    CHECK(xml.contains("<locality>Rennes</locality>"));
+    CHECK(xml.contains("<region>Brittany</region>"));
+    CHECK(xml.contains("<country>France</country>"));
+    CHECK(xml.contains("<countrycode>FR</countrycode>"));
+    CHECK(xml.contains("<postalcode>35000</postalcode>"));
+
+    auto loc = xmpp::parse_geoloc(xmpp::StanzaView(built.get()));
+    REQUIRE(loc.has_value());
+    CHECK(loc->locality == "Rennes");
+    CHECK(loc->region == "Brittany");
+    CHECK(loc->country == "France");
+    CHECK(loc->countrycode == "FR");
+    CHECK(loc->postalcode == "35000");
+    CHECK(xmpp::format_geoloc_summary(*loc) ==
+          "48.171761, -3.3667986 — Rennes, France (Away for the weekend)");
+}
+
