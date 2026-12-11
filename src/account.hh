@@ -348,6 +348,18 @@ namespace weechat
         };
         std::deque<pending_mediated_invite> pending_mediated_invites;
 
+        // XEP-0045 §9.9: service-relayed registration approval forms awaiting
+        // an admin decision. Keyed by "<room_jid>/<roomnick>".
+        struct pending_registration_request {
+            std::string room_jid;
+            std::string first;
+            std::string last;
+            std::string roomnick;
+            std::string email;
+        };
+        std::unordered_map<std::string, pending_registration_request>
+            pending_registration_requests;
+
         // XEP-0054 / XEP-0292 vCard query tracking
         struct whois_query_info {
             struct t_gui_buffer *buffer;  // buffer to print vCard results into

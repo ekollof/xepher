@@ -596,6 +596,116 @@ int command__voice_request(const void *pointer, void *data,
     return WEECHAT_RC_OK;
 }
 
+// XEP-0045 §9.9: approve/deny a service-relayed registration request by
+// submitting the muc#register form back to the room service.
+static int register_request_decide(weechat::UiPort &ui,
+                                   weechat::account *ptr_account,
+                                   weechat::channel *ptr_channel,
+                                   std::string_view roomnick, bool allow)
+{
+    const std::string key = fmt::format("{}/{}", ptr_channel->id, roomnick);
+    auto it = ptr_account->pending_registration_requests.find(key);
+    if (it == ptr_account->pending_registration_requests.end())
+    {
+        // Fall back to a nick-only match (prompt may be acted on elsewhere).
+        for (auto itr = ptr_account->pending_registration_requests.begin();
+             itr != ptr_account->pending_registration_requests.end(); ++itr)
+        {
+            if (itr->second.roomnick == roomnick)
+            {
+                it = itr;
+                break;
+            }
+        }
+    }
+    if (it == ptr_account->pending_registration_requests.end())
+    {
+        ui.printf_error(fmt::format(
+            "{}: no pending registration request for nick '{}'",
+            WEECHAT_XMPP_PLUGIN_NAME, roomnick));
+        return WEECHAT_RC_OK;
+    }
+
+    const auto pending = it->second;
+    ptr_account->pending_registration_requests.erase(it);
+
+    auto form = stanza::xep0004::form("submit")
+        .add_hidden("FORM_TYPE", "http://jabber.org/protocol/muc#register");
+    if (!pending.first.empty())
+        form.add_text("muc#register_first", pending.first);
+    if (!pending.last.empty())
+        form.add_text("muc#register_last", pending.last);
+    form.add_text("muc#register_roomnick", pending.roomnick);
+    if (!pending.email.empty())
+        form.add_text("muc#register_email", pending.email);
+    stanza::xep0004::field allow_field("muc#register_allow");
+    allow_field.type("boolean").value(allow ? "1" : "0");
+    form.add_field(allow_field);
+
+    auto msg = stanza::message()
+        .type("groupchat")
+        .to(pending.room_jid)
+        .from(ptr_account->jid())
+        .id(stanza::uuid(ptr_account->context));
+    msg.child(form);
+    ptr_account->connection.send(msg.build(ptr_account->context).get());
+
+    ui.printf_network(fmt::format(
+        "Registration {} for {} in {}",
+        allow ? "approved" : "denied", pending.roomnick, pending.room_jid));
+    return WEECHAT_RC_OK;
+}
+
+static int register_request_cmd(struct t_gui_buffer *buffer, int argc,
+                                char **argv,
+                                weechat::account *ptr_account,
+                                weechat::channel *ptr_channel, bool allow,
+                                std::string_view cmd_name)
+{
+    auto ui = weechat::UiPort::for_buffer(buffer);
+    if (!muc_admin_precheck(*ui, ptr_account, ptr_channel, cmd_name))
+        return WEECHAT_RC_OK;
+    if (argc < 2)
+    {
+        ui->printf_error(fmt::format(
+            "{}: usage: /{} <roomnick>", WEECHAT_XMPP_PLUGIN_NAME, cmd_name));
+        return WEECHAT_RC_OK;
+    }
+    return register_request_decide(*ui, ptr_account, ptr_channel, argv[1], allow);
+}
+
+int command__register_approve(const void *pointer, void *data,
+                              struct t_gui_buffer *buffer, int argc,
+                              char **argv, char **argv_eol)
+{
+    weechat::account *ptr_account = nullptr;
+    weechat::channel *ptr_channel = nullptr;
+    (void) pointer;
+    (void) data;
+    (void) argv_eol;
+    buffer__get_account_and_channel(buffer, &ptr_account, &ptr_channel);
+    if (!ptr_account)
+        return WEECHAT_RC_ERROR;
+    return register_request_cmd(buffer, argc, argv, ptr_account, ptr_channel,
+                                true, "register-approve");
+}
+
+int command__register_deny(const void *pointer, void *data,
+                           struct t_gui_buffer *buffer, int argc,
+                           char **argv, char **argv_eol)
+{
+    weechat::account *ptr_account = nullptr;
+    weechat::channel *ptr_channel = nullptr;
+    (void) pointer;
+    (void) data;
+    (void) argv_eol;
+    buffer__get_account_and_channel(buffer, &ptr_account, &ptr_channel);
+    if (!ptr_account)
+        return WEECHAT_RC_ERROR;
+    return register_request_cmd(buffer, argc, argv, ptr_account, ptr_channel,
+                                false, "register-deny");
+}
+
 // XEP-0045 §9.5: grant moderator role.
 int command__op(const void *pointer, void *data,
                 struct t_gui_buffer *buffer, int argc,

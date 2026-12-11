@@ -172,7 +172,7 @@ int command__invite(const void *pointer, void *data,
     return WEECHAT_RC_OK;
 }
 
-// XEP-0045 §7.11: convert a 1-1 chat into a multi-user conference.
+// XEP-0045 §7.9: convert a 1-1 chat into a multi-user conference.
 // Joins (creating if needed) the target room and sends mediated
 // invitations with <continue/> to the PM peer and any extra JIDs.
 // Chat history is intentionally not copied (discretionary per spec;

@@ -198,7 +198,7 @@ void command__init()
 
     hook = weechat_hook_command(
         "convert",
-        N_("convert a 1-1 chat into a multi-user conference (XEP-0045 §7.11)"),
+        N_("convert a 1-1 chat into a multi-user conference (XEP-0045 §7.9)"),
         N_("<room@service> [extra-jid...]"),
         N_("Creates/joins the room and sends mediated invitations with <continue/>\n"
            "to the PM peer (and any extra JIDs). History is not copied.\n\n"
@@ -812,6 +812,26 @@ void command__init()
         nullptr, &command__voice_request, nullptr, nullptr);
     if (!hook)
         weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /voice-request");
+
+    hook = weechat_hook_command(
+        "register-approve",
+        N_("approve a pending MUC registration request (XEP-0045 §9.9)"),
+        N_("<roomnick>"),
+        N_("Submits the service-relayed muc#register approval form with\n"
+           "muc#register_allow=true. Run in the room buffer."),
+        nullptr, &command__register_approve, nullptr, nullptr);
+    if (!hook)
+        weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /register-approve");
+
+    hook = weechat_hook_command(
+        "register-deny",
+        N_("deny a pending MUC registration request (XEP-0045 §9.9)"),
+        N_("<roomnick>"),
+        N_("Submits the service-relayed muc#register form with\n"
+           "muc#register_allow=false. Run in the room buffer."),
+        nullptr, &command__register_deny, nullptr, nullptr);
+    if (!hook)
+        weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /register-deny");
 
     hook = weechat_hook_command(
         "devoice",

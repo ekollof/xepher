@@ -5207,3 +5207,51 @@ TEST_CASE("XEP-0449 descs.tsv overrides")
     CHECK(!descs.contains("empty.png"));
 }
 
+TEST_CASE("XEP-0045 registration request form parse")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    xmpp_stanza_t *msg = xmpp_stanza_new_from_string(
+        env.ctx,
+        "<message from='coven@chat.shakespeare.lit' "
+        "id='407665A9-E54E-4AD5-905F-9FD8864489B3'>"
+        "<x xmlns='jabber:x:data' type='form'>"
+        "<field var='FORM_TYPE' type='hidden'>"
+        "<value>http://jabber.org/protocol/muc#register</value></field>"
+        "<field var='muc#register_first' type='text-single'>"
+        "<value>Brunhilde</value></field>"
+        "<field var='muc#register_last' type='text-single'>"
+        "<value>Entwhistle-Throckmorton</value></field>"
+        "<field var='muc#register_roomnick' type='text-single'>"
+        "<value>thirdwitch</value></field>"
+        "<field var='muc#register_email' type='text-single'>"
+        "<value>hag66@witchesonline</value></field>"
+        "<field var='muc#register_allow' type='boolean'>"
+        "<value>0</value></field>"
+        "</x></message>");
+    REQUIRE(msg != nullptr);
+    auto reg = xmpp::parse_registration_request_form(xmpp::StanzaView(msg));
+    xmpp_stanza_release(msg);
+    REQUIRE(reg.has_value());
+    CHECK(reg->first == "Brunhilde");
+    CHECK(reg->last == "Entwhistle-Throckmorton");
+    CHECK(reg->roomnick == "thirdwitch");
+    CHECK(reg->email == "hag66@witchesonline");
+
+    // Voice form (muc#request) is not a registration form.
+    xmpp_stanza_t *voice = xmpp_stanza_new_from_string(
+        env.ctx,
+        "<message from='coven@chat.shakespeare.lit'>"
+        "<x xmlns='jabber:x:data' type='form'>"
+        "<field var='FORM_TYPE' type='hidden'>"
+        "<value>http://jabber.org/protocol/muc#request</value></field>"
+        "<field var='muc#request_allow' type='boolean'>"
+        "<value>1</value></field>"
+        "</x></message>");
+    REQUIRE(voice != nullptr);
+    CHECK(!xmpp::parse_registration_request_form(
+               xmpp::StanzaView(voice)).has_value());
+    xmpp_stanza_release(voice);
+}
+

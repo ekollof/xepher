@@ -394,7 +394,7 @@ namespace stanza {
             child(ux);
             return *this;
         }
-        // XEP-0045 §7.11: mediated invitation continuing a 1-1 chat.
+        // XEP-0045 §7.9: mediated invitation continuing a 1-1 chat.
         message& mediated_invite_continue(std::string_view to_jid,
                                           std::string_view thread = {}) {
             xep0045::muc_user_x ux;

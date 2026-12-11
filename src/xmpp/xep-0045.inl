@@ -415,7 +415,7 @@ namespace stanza {
                 child(re);
                 return *this;
             }
-            // XEP-0045 §7.11: mark continuation of a 1-1 conversation.
+            // XEP-0045 §7.9: mark continuation of a 1-1 conversation.
             invite_to& continue_thread(std::string_view thread = {}) {
                 struct c_el : virtual public spec {
                     c_el(std::string_view t) : spec("continue") {
@@ -488,7 +488,7 @@ namespace stanza {
                 return *this;
             }
 
-            // XEP-0045 §7.11: mediated invitation continuing a 1-1 chat.
+            // XEP-0045 §7.9: mediated invitation continuing a 1-1 chat.
             message& mediated_invite_continue(std::string_view to_jid,
                                               std::string_view thread = {}) {
                 xep0045::muc_user_x ux;

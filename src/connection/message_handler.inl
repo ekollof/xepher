@@ -711,6 +711,29 @@ bool weechat::connection::message_handler(xmpp_stanza_t *stanza, bool top_level,
                 return 1;
             }
 
+            // XEP-0045 §9.9: registration approval form relayed by the service.
+            if (auto reg_req = ::xmpp::parse_registration_request_form(payloadless_view))
+            {
+                if (weechat::channel *reg_ch = partner_channel_from_message(inbound))
+                {
+                    const std::string room_jid = reg_ch->id;
+                    account.pending_registration_requests[
+                        fmt::format("{}/{}", room_jid, reg_req->roomnick)] = {
+                        room_jid, reg_req->first, reg_req->last,
+                        reg_req->roomnick, reg_req->email};
+                    if (reg_ch->buffer)
+                    {
+                        weechat::UiPort::for_buffer(reg_ch->buffer)->printf_network(
+                            fmt::format(
+                                "Registration requested by {} {} (nick {}) in {} — "
+                                "/register-approve {} to allow, /register-deny {} to deny",
+                                reg_req->first, reg_req->last, reg_req->roomnick,
+                                room_jid, reg_req->roomnick, reg_req->roomnick));
+                    }
+                }
+                return 1;
+            }
+
             // XEP-0045 §8.6: voice approval form relayed by the service.
             if (auto voice_req = ::xmpp::parse_voice_request_form(payloadless_view))
             {

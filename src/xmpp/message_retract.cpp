@@ -116,6 +116,41 @@ std::optional<VoiceRequestForm> parse_voice_request_form(StanzaView msg)
     return out;
 }
 
+std::optional<RegistrationRequestForm> parse_registration_request_form(StanzaView msg)
+{
+    const StanzaView x = msg.child("x", "jabber:x:data");
+    if (!x.valid())
+        return std::nullopt;
+
+    RegistrationRequestForm out;
+    bool is_register_form = false;
+    bool has_allow_field = false;
+    for (const StanzaView field : x)
+    {
+        if (field.name() != "field")
+            continue;
+        const std::string var = field.attr_string("var");
+        const StanzaView value_el = field.child("value");
+        const std::string value = value_el.valid() ? value_el.text() : std::string{};
+        if (var == "FORM_TYPE"
+            && value == "http://jabber.org/protocol/muc#register")
+            is_register_form = true;
+        else if (var == "muc#register_allow")
+            has_allow_field = true;
+        else if (var == "muc#register_first")
+            out.first = value;
+        else if (var == "muc#register_last")
+            out.last = value;
+        else if (var == "muc#register_roomnick")
+            out.roomnick = value;
+        else if (var == "muc#register_email")
+            out.email = value;
+    }
+    if (!is_register_form || !has_allow_field)
+        return std::nullopt;
+    return out;
+}
+
 bool should_accept_moderation_from_sender(
     std::string_view from_bare,
     std::string_view channel_id)

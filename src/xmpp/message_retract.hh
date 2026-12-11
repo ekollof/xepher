@@ -35,6 +35,17 @@ struct VoiceRequestForm {
 [[nodiscard]] XMPP_TEST_EXPORT std::optional<VoiceRequestForm>
 parse_voice_request_form(StanzaView msg);
 
+// XEP-0045 §9.9: registration approval form relayed by the service to admins.
+struct RegistrationRequestForm {
+    std::string first;
+    std::string last;
+    std::string roomnick;
+    std::string email;
+};
+
+[[nodiscard]] XMPP_TEST_EXPORT std::optional<RegistrationRequestForm>
+parse_registration_request_form(StanzaView msg);
+
 [[nodiscard]] XMPP_TEST_EXPORT std::optional<MessageRetraction>
 parse_message_retraction(StanzaView msg);
 
