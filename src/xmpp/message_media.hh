@@ -52,6 +52,7 @@ struct EncryptedMediaShare {
     std::vector<std::string> ciphertext_urls;      // all sources, in order
     std::string key_b64;
     std::string iv_b64;
+    std::vector<FileHash> cipher_hashes;           // <hash> children of <encrypted> (ciphertext)
 };
 
 struct SfsShare {

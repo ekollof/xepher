@@ -84,6 +84,19 @@ namespace {
     share.key_b64 = encrypted_elem.child("key").text();
     share.iv_b64 = encrypted_elem.child("iv").text();
 
+    // Ciphertext hashes (<hash> children of <encrypted>) for pre-decrypt
+    // verification against the downloaded bytes.
+    for (const auto &child : encrypted_elem)
+    {
+        if (!element_is(child, "hash", k_hashes_ns))
+            continue;
+        FileHash hash;
+        hash.algo = child.attr_string("algo");
+        hash.value_b64 = child.text();
+        if (!hash.algo.empty() && !hash.value_b64.empty())
+            share.cipher_hashes.push_back(std::move(hash));
+    }
+
     const StanzaView inner_sources = encrypted_elem.child("sources");
     share.ciphertext_urls = urls_from_sources(inner_sources);
     if (!share.ciphertext_urls.empty())

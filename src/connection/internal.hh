@@ -171,6 +171,7 @@ struct esfs_download_ctx {
     std::string channel_jid;
     std::string stable_id;    // stanza_id ?? origin_id ?? message id
     std::vector<::xmpp::FileHash> hashes;  // XEP-0300 plaintext hashes to verify
+    std::vector<::xmpp::FileHash> cipher_hashes; // ciphertext hashes (pre-decrypt)
 
     // Communication pipe (read-end watched by weechat_hook_fd)
     int pipe_read_fd  = -1;
@@ -200,7 +201,8 @@ void esfs_start_download(std::span<const std::string> cipher_urls,
                          weechat::account *account_ptr,
                          std::string_view channel_jid,
                          std::string_view stable_id,
-                         const std::vector<::xmpp::FileHash> &hashes);
+                         const std::vector<::xmpp::FileHash> &hashes,
+                         const std::vector<::xmpp::FileHash> &cipher_hashes);
 
 // Synchronous ESFS download/decrypt for MAM replay (blocks until complete).
 [[nodiscard]] std::expected<std::string, std::string>
@@ -211,7 +213,8 @@ esfs_download_sync(std::span<const std::string> cipher_urls,
                    weechat::account *account_ptr,
                    std::string_view channel_jid,
                    std::string_view stable_id,
-                   const std::vector<::xmpp::FileHash> &hashes);
+                   const std::vector<::xmpp::FileHash> &hashes,
+                   const std::vector<::xmpp::FileHash> &cipher_hashes);
 
 // ── OG / HTML-title async URL preview fetch ───────────────────────────────────
 // Fetches a URL in a background thread, parses OpenGraph meta tags (and falls

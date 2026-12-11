@@ -5568,3 +5568,35 @@ TEST_CASE("XEP-0448 encrypted share collects all sources in order")
     CHECK(e.ciphertext_urls[1] == "https://two.example/ct.bin");
 }
 
+TEST_CASE("XEP-0448 ciphertext hash parsed from encrypted element")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    xmpp_stanza_t *enc = xmpp_stanza_new_from_string(
+        env.ctx,
+        "<message xmlns='jabber:client' type='chat'>"
+        "<file-sharing xmlns='urn:xmpp:sfs:0'>"
+        "<file xmlns='urn:xmpp:file:metadata:0'><name>secret.bin</name></file>"
+        "<sources>"
+        "<encrypted xmlns='urn:xmpp:esfs:0'"
+        " cipher='urn:xmpp:ciphers:aes-256-gcm-nopadding:0'>"
+        "<key>a2V5</key><iv>aXY=</iv>"
+        "<hash xmlns='urn:xmpp:hashes:2' algo='sha-256'>Y2lwaGVyLXZhbHVl</hash>"
+        "<sources><url-data target='https://ex/ct.bin'/></sources>"
+        "</encrypted>"
+        "</sources>"
+        "</file-sharing>"
+        "</message>");
+    REQUIRE(enc != nullptr);
+
+    auto shares = xmpp::collect_sfs_shares(xmpp::StanzaView(enc));
+    xmpp_stanza_release(enc);
+    REQUIRE(shares.size() == 1);
+    REQUIRE(shares[0].encrypted.has_value());
+    const auto &e = *shares[0].encrypted;
+    REQUIRE(e.cipher_hashes.size() == 1);
+    CHECK(e.cipher_hashes[0].algo == "sha-256");
+    CHECK(e.cipher_hashes[0].value_b64 == "Y2lwaGVyLXZhbHVl");
+}
+

@@ -350,6 +350,28 @@ esfs_run_download_decrypt(esfs_download_ctx &ctx, std::string_view downloads_dir
         }
     }
 
+    // Verify ciphertext hashes (<encrypted><hash>) before decrypting: a
+    // mismatch means this source served wrong bytes — try the next one.
+    for (const auto &h : ctx.cipher_hashes)
+    {
+        const EVP_MD *md = h.algo == "sha-256" ? EVP_sha256()
+            : h.algo == "sha-512" ? EVP_sha512() : nullptr;
+        if (!md)
+            continue;
+        auto expected = esfs_b64_decode(h.value_b64);
+        if (!expected)
+            continue;
+        unsigned char digest[EVP_MAX_MD_SIZE];
+        unsigned int digest_len = 0;
+        if (EVP_Digest(ciphertext.data(), ciphertext.size(), digest,
+                       &digest_len, md, nullptr) != 1)
+            return std::unexpected("esfs: ciphertext hash computation failed");
+        if (*expected != std::vector<unsigned char>(digest, digest + digest_len))
+            return std::unexpected(fmt::format(
+                "esfs: ciphertext {} hash mismatch (source integrity check failed)",
+                h.algo));
+    }
+
     if (ciphertext.size() < 16)
         return std::unexpected("esfs: ciphertext too short to contain auth tag");
 
@@ -518,7 +540,8 @@ void esfs_start_download(std::span<const std::string> cipher_urls,
                          weechat::account *account_ptr,
                          std::string_view channel_jid,
                          std::string_view stable_id,
-                         const std::vector<::xmpp::FileHash> &hashes)
+                         const std::vector<::xmpp::FileHash> &hashes,
+                         const std::vector<::xmpp::FileHash> &cipher_hashes)
 {
     if (cipher_urls.empty())
         return;
@@ -549,6 +572,7 @@ void esfs_start_download(std::span<const std::string> cipher_urls,
     ctx.channel_jid   = std::string(channel_jid);
     ctx.stable_id     = std::string(stable_id);
     ctx.hashes        = hashes;
+    ctx.cipher_hashes = cipher_hashes;
     ctx.pipe_read_fd  = pipe_fds[0];
     ctx.pipe_write_fd = pipe_fds[1];
 
@@ -581,7 +605,8 @@ esfs_download_sync(std::span<const std::string> cipher_urls,
                    weechat::account *account_ptr,
                    std::string_view channel_jid,
                    std::string_view stable_id,
-                   const std::vector<::xmpp::FileHash> &hashes)
+                   const std::vector<::xmpp::FileHash> &hashes,
+                   const std::vector<::xmpp::FileHash> &cipher_hashes)
 {
     if (!account_ptr || cipher_urls.empty())
         return std::unexpected("invalid esfs sync args");
@@ -602,6 +627,7 @@ esfs_download_sync(std::span<const std::string> cipher_urls,
     ctx.channel_jid = std::string(channel_jid);
     ctx.stable_id   = std::string(stable_id);
     ctx.hashes      = hashes;
+    ctx.cipher_hashes = cipher_hashes;
 
     const std::string downloads_dir = esfs_build_downloads_dir(channel_jid);
     auto path = esfs_run_download_decrypt(ctx, downloads_dir);
