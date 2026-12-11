@@ -129,6 +129,10 @@ bool weechat::connection::handle_upload_slot_iq_event(xmpp_stanza_t *stanza)
                 if (account.pending_feed_posts.contains(id))
                     ctx->feed_post_upload_id = id;
 
+                // XEP-0449: sticker-pack creation uploads route to the pack chain.
+                if (account.pending_sticker_pack_creates.contains(id))
+                    ctx->sticker_pack_upload_id = id;
+
                 // Copy strings that will be used by the worker thread (the
                 // upload_requests entry will be erased below, so we must copy
                 // before erasing).
@@ -675,5 +679,7 @@ bool weechat::connection::handle_upload_slot_iq_error(xmpp_stanza_t *stanza)
         error_type ? error_type : "unknown"));
 
     account.upload_requests.erase(req_it);
+    // XEP-0449: drop any pending sticker-pack creation on this slot.
+    account.pending_sticker_pack_creates.erase(std::string(id));
     return true;
 }

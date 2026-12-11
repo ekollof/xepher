@@ -270,6 +270,18 @@ int weechat::account::upload_fd_cb(const void *pointer, void *data, int fd)
     ptr_account->pending_uploads.erase(it);
 
     // Process result
+    if (!ctx->sticker_pack_upload_id.empty())
+    {
+        handle_sticker_pack_upload_done(
+            *ptr_account, ctx->sticker_pack_upload_id, ctx->success,
+            ctx->get_url, ctx->content_type,
+            static_cast<std::uint64_t>(ctx->file_size), ctx->hashes,
+            static_cast<int>(ctx->image_width),
+            static_cast<int>(ctx->image_height), ctx->http_code,
+            ctx->curl_error);
+        return WEECHAT_RC_OK;
+    }
+
     if (!ctx->feed_post_upload_id.empty())
     {
         // This upload belongs to a pending feed post (embed tag).

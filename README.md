@@ -1327,7 +1327,9 @@ the configured graphics backend:
   Sticker packs (PEP `urn:xmpp:stickers:0`): `/stickerpack list [jid]`,
   `/stickerpack show <jid> <item-id>`, `/stickerpack import <jid> <item-id>`
   (copies the pack to your own PEP node, preserving its id; restricted packs
-  are refused).
+  are refused), and `/stickerpack create <dir> <name> [summary]` (uploads a
+  directory's images — `icon.png` skipped, desc = filename stem — and
+  publishes with a §4.3.2 pack hash id).
 - **XEP-0514 custom emoji** — `<emoji xmlns='urn:xmpp:markup:emoji:0'/>` spans in
   XEP-0394 markup resolved against sibling SFS/SIMS file hashes.
 - **XEP-0231 BoB (Movim stickers)** — XHTML-IM `<img src='cid:…@bob.xmpp.org'/>`
@@ -1789,7 +1791,7 @@ Legend: ✅ complete or production-usable · ⚡ experimental / partial · ⏳ p
 - ✅ XEP-0446: File Metadata Element (image dimensions sent with uploads)
 - ✅ XEP-0447: Stateless File Sharing (inline previews for Conversations/Dino/Gajim)
  - ⚡ XEP-0231: Bits of Binary (Experimental — receive: inline `<data xmlns='urn:xmpp:bob'/>` and XHTML-IM `cid:…@bob.xmpp.org` image refs; IQ-fetch uncached payloads; local cache + weechat-icat; send: plaintext `/upload` of images ≤8 KiB as BoB + XHTML-IM with sha1 cid, inline data ≤1 KiB, IQ-get hosting; `urn:xmpp:bob` in caps; OMEMO outbound BoB not implemented)
- - ⚡ XEP-0449: Stickers (Experimental — receive: `<sticker xmlns='urn:xmpp:stickers:0'/>` with SFS images; inline via weechat-icat; pack browse/import via `/stickerpack`; pack creation and send-from-pack not implemented)
+ - ⚡ XEP-0449: Stickers (Experimental — receive: `<sticker xmlns='urn:xmpp:stickers:0'/>` with SFS images; inline via weechat-icat; pack browse/import/create via `/stickerpack`; send-from-pack not implemented)
  - ⚡ XEP-0514: Emoji Markup (Experimental — receive: custom emoji spans in XEP-0394 markup resolved against sibling SFS/SIMS hashes; inline via weechat-icat)
 - ✅ XEP-0490: Message Displayed Synchronization
 - ✅ XEP-0511: Link Metadata (incoming previews + outgoing OpenGraph)

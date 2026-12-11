@@ -5036,3 +5036,36 @@ TEST_CASE("XEP-0449 sticker pack parse and rebuild")
     xmpp_stanza_release(other);
 }
 
+TEST_CASE("XEP-0449 pack id computation")
+{
+    xmpp::sticker_pack_item a;
+    a.desc = "👍";
+    a.hashes = {{"sha-256", "0AdP8lJOWJrugSKOIAqfEKqFatIpG5JBCjjxY253ojQ="},
+                {"sha-512", "ignored-for-pack-hash"}};
+    xmpp::sticker_pack_item b;
+    b.desc = "😘";
+    b.hashes = {{"sha-256", "gw+6xdCgOcvCYSKuQNrXH33lV9NMzuDf/s0huByCDsY="}};
+    const std::vector<xmpp::sticker_pack_item> items{a, b};
+
+    auto [id1, full1] = xmpp::compute_pack_id("Marsey the Cat",
+        "Be cute or be cynical, this little kitten works both ways.", items);
+    // First 144 bits of the SHA-256 digest, Base64: 24 chars; full hash 44.
+    CHECK(id1.size() == 24);
+    CHECK(full1.size() == 44);
+    CHECK(full1.starts_with(id1));
+    CHECK(full1.ends_with('='));
+
+    // Deterministic, and order-independent (canonical sorting).
+    auto [id2, full2] = xmpp::compute_pack_id("Marsey the Cat",
+        "Be cute or be cynical, this little kitten works both ways.",
+        std::vector<xmpp::sticker_pack_item>{b, a});
+    CHECK(id2 == id1);
+    CHECK(full2 == full1);
+
+    // Name changes change the id.
+    auto [id3, full3] = xmpp::compute_pack_id("Other Cat",
+        "Be cute or be cynical, this little kitten works both ways.", items);
+    CHECK(id3 != id1);
+    CHECK(full3 != full1);
+}
+

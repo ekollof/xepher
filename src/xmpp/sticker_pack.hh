@@ -14,6 +14,8 @@
 #include "xmpp/node.hh"
 #include "xmpp/stanza_view.hh"
 
+struct t_gui_buffer;
+
 namespace xmpp {
 
     // One sticker in a pack (XEP-0449 §4.3.1 <item>).
@@ -50,13 +52,48 @@ namespace xmpp {
     [[nodiscard]] XMPP_TEST_EXPORT stanza::xep0449::pack
     make_pack_spec(const sticker_pack &pack);
 
+    // XEP-0449 §4.3.2 pack id: canonical Meta+Stickers string hashed with
+    // SHA-256; returns {first-144-bit Base64 id (24 chars), full Base64 hash}.
+    // Only sha-256 item hashes participate (all stickers share one algorithm).
+    [[nodiscard]] XMPP_TEST_EXPORT std::pair<std::string, std::string>
+    compute_pack_id(std::string_view name, std::string_view summary,
+                    const std::vector<sticker_pack_item> &items);
+
+    // Pack creation state: sequential XEP-0363 uploads of a local directory.
+    struct sticker_pack_create_entry {
+        std::string       filepath;
+        std::string       filename; // base name (unsanitized)
+        sticker_pack_item item;     // desc/media prefilled; url+hashes on upload
+    };
+    struct pending_sticker_pack_create {
+        std::string name;
+        std::string summary;
+        t_gui_buffer *buffer = nullptr;
+        std::vector<sticker_pack_create_entry> entries;
+        size_t uploads_done = 0;
+    };
+
 } // namespace xmpp
 
 namespace weechat {
     class account;
 }
 
-struct t_gui_buffer;
+// Start a pack creation: store pending state under a fresh slot IQ id,
+// register the upload request and send the first XEP-0363 slot request.
+// Returns the slot id, or empty when there is nothing to upload.
+[[nodiscard]] std::string
+begin_sticker_pack_create(weechat::account &account,
+                          xmpp::pending_sticker_pack_create create);
+
+// Upload completion callback (from upload_fd_cb): record the finished entry
+// and either kick off the next slot request or publish the finished pack.
+void handle_sticker_pack_upload_done(
+    weechat::account &account, std::string_view slot_id, bool success,
+    std::string_view get_url, std::string_view content_type,
+    std::uint64_t file_size,
+    const std::vector<std::pair<std::string, std::string>> &hashes,
+    int width, int height, long http_code, std::string_view curl_error);
 
 // Render (or import, when import_after_fetch) a sticker-pack fetch result.
 // Called from the IQ handler when a /stickerpack fetch completes.

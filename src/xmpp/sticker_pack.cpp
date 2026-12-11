@@ -2,12 +2,15 @@
 // License, version 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
+#include <algorithm>
+#include <filesystem>
 #include <ranges>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include <fmt/core.h>
+#include <openssl/evp.h>
 
 #include "account.hh"
 #include "plugin.hh"
@@ -159,7 +162,240 @@ namespace xmpp {
         return spec;
     }
 
+    std::pair<std::string, std::string>
+    compute_pack_id(std::string_view name, std::string_view summary,
+                    const std::vector<sticker_pack_item> &items)
+    {
+        // XEP-0449 §4.3.2 canonicalization (literal reading): each field is
+        // followed by US (0x1f); name/summary elements are terminated by RS
+        // (0x1e) and sorted; item strings are desc RS + sorted hash strings
+        // RS-terminated, GS (0x1d) terminated, sorted; Meta and Stickers
+        // sections are each FS (0x1c) terminated and concatenated.
+        constexpr char kUS = '\x1f';
+        constexpr char kRS = '\x1e';
+        constexpr char kGS = '\x1d';
+        constexpr char kFS = '\x1c';
+        auto field = [](std::string_view s) {
+            std::string out(s);
+            out += kUS;
+            return out;
+        };
+
+        std::vector<std::string> meta_elems;
+        auto meta_elem = [&](std::string_view el, std::string_view content) {
+            std::string s = field(el);
+            s += field(""); // xml:lang (absent)
+            s += field(content);
+            s += kRS;
+            return s;
+        };
+        if (!name.empty())
+            meta_elems.push_back(meta_elem("name", name));
+        if (!summary.empty())
+            meta_elems.push_back(meta_elem("summary", summary));
+        std::ranges::sort(meta_elems);
+
+        std::vector<std::string> item_strs;
+        for (const auto &it : items)
+        {
+            std::string s(it.desc);
+            s += kRS;
+            std::vector<std::string> hash_parts;
+            for (const auto &[algo, b64] : it.hashes)
+            {
+                if (algo != "sha-256")
+                    continue;
+                std::string h = field(algo);
+                h += field(b64);
+                h += kRS;
+                hash_parts.push_back(std::move(h));
+            }
+            std::ranges::sort(hash_parts);
+            for (auto &h : hash_parts)
+                s += h;
+            s += kGS;
+            item_strs.push_back(std::move(s));
+        }
+        std::ranges::sort(item_strs);
+
+        std::string canonical;
+        for (auto &e : meta_elems)
+            canonical += e;
+        canonical += kFS;
+        for (auto &s : item_strs)
+            canonical += s;
+        canonical += kFS;
+
+        unsigned char digest[EVP_MAX_MD_SIZE];
+        unsigned int digest_len = 0;
+        EVP_Digest(canonical.data(), canonical.size(), digest, &digest_len,
+                   EVP_sha256(), nullptr);
+        unsigned char b64buf[128];
+        const int enc_len =
+            EVP_EncodeBlock(b64buf, digest, static_cast<int>(digest_len));
+        std::string full(reinterpret_cast<const char *>(b64buf),
+                         static_cast<size_t>(enc_len));
+        // First 144 bits = first 24 Base64 characters.
+        return {full.substr(0, 24), full};
+    }
+
 } // namespace xmpp
+
+namespace {
+
+    // Publish a pack item to the own PEP node (preserving its id), with
+    // access_model=open (§4.3 SHOULD). Shared by fetch-import and create.
+    void publish_sticker_pack(weechat::account &account,
+                              const xmpp::sticker_pack &pack)
+    {
+        auto pack_spec = xmpp::make_pack_spec(pack);
+        auto item = stanza::xep0060::item().id(pack.id).payload(pack_spec);
+        auto pubsub_el = stanza::xep0060::pubsub()
+            .publish(stanza::xep0060::publish("urn:xmpp:stickers:0").item(item));
+        auto form = stanza::xep0004::form("submit")
+            .add_hidden("FORM_TYPE",
+                        "http://jabber.org/protocol/pubsub#publish-options")
+            .add_text("pubsub#access_model", "open");
+        pubsub_el.publish_options(
+            stanza::xep0060::publish_options().child_spec(form));
+
+        const std::string bare_jid = ::jid(nullptr, account.jid()).bare;
+        auto iq = stanza::iq()
+            .type("set")
+            .id(stanza::uuid(account.context))
+            .from(account.jid())
+            .to(bare_jid)
+            .pubsub(pubsub_el);
+        account.connection.send(iq.build(account.context).get());
+    }
+
+    // Register the upload request for entries[uploads_done] under slot_id
+    // and send the XEP-0363 slot request (mirrors the feed-embed chain).
+    void send_pack_slot_request(weechat::account &account,
+                                const std::string &slot_id,
+                                const xmpp::pending_sticker_pack_create &create)
+    {
+        const auto &entry = create.entries.at(create.uploads_done);
+        std::error_code ec;
+        const auto fsz = std::filesystem::file_size(entry.filepath, ec);
+        std::string san_name = sanitize_upload_filename(entry.filename);
+        if (san_name.empty())
+            san_name = "file";
+
+        account.upload_requests[slot_id] = {
+            slot_id,
+            entry.filepath,
+            san_name,
+            "", // channel_id unused for pack creation
+            entry.item.media_type,
+            static_cast<size_t>(fsz),
+            {},     // hashes calculated during upload
+            false   // not a MUC
+        };
+
+        struct slot_iq_spec : stanza::spec {
+            slot_iq_spec(std::string_view id, std::string_view to,
+                         std::string_view fname, std::size_t sz,
+                         std::string_view ct) : spec("iq") {
+                attr("type", "get");
+                attr("id", id);
+                attr("to", to);
+                struct request_spec : stanza::spec {
+                    request_spec(std::string_view fname, std::size_t sz,
+                                 std::string_view ct) : spec("request") {
+                        attr("xmlns", "urn:xmpp:http:upload:0");
+                        attr("filename", fname);
+                        attr("size", fmt::format("{}", sz));
+                        if (!ct.empty()) attr("content-type", ct);
+                    }
+                } req(fname, sz, ct);
+                child(req);
+            }
+        } slot_iq(slot_id, account.upload_service, san_name,
+                  static_cast<size_t>(fsz), entry.item.media_type);
+        account.connection.send(slot_iq.build(account.context).get());
+    }
+
+} // namespace
+
+std::string begin_sticker_pack_create(weechat::account &account,
+                                      xmpp::pending_sticker_pack_create create)
+{
+    if (create.entries.empty())
+        return {};
+    const std::string slot_id = stanza::uuid(account.context);
+    account.pending_sticker_pack_creates[slot_id] = std::move(create);
+    send_pack_slot_request(account, slot_id,
+                           account.pending_sticker_pack_creates[slot_id]);
+    return slot_id;
+}
+
+void handle_sticker_pack_upload_done(
+    weechat::account &account, std::string_view slot_id, bool success,
+    std::string_view get_url, std::string_view content_type,
+    std::uint64_t file_size,
+    const std::vector<std::pair<std::string, std::string>> &hashes,
+    int width, int height, long http_code, std::string_view curl_error)
+{
+    auto it = account.pending_sticker_pack_creates.find(std::string(slot_id));
+    if (it == account.pending_sticker_pack_creates.end())
+        return;
+    auto &create = it->second;
+    auto ui = weechat::UiPort::for_buffer(create.buffer);
+
+    if (!success)
+    {
+        ui->printf_error(fmt::format(
+            "{}: sticker pack upload failed (HTTP {}): {}",
+            WEECHAT_XMPP_PLUGIN_NAME, http_code,
+            curl_error.empty() ? "unknown error" : curl_error));
+        account.pending_sticker_pack_creates.erase(it);
+        return;
+    }
+
+    auto &entry = create.entries.at(create.uploads_done);
+    entry.item.sources = {std::string(get_url)};
+    entry.item.hashes =
+        hashes | std::views::filter([](const auto &h) {
+            return h.first == "sha-256";
+        }) | std::ranges::to<std::vector>();
+    entry.item.size = file_size;
+    entry.item.width = width;
+    entry.item.height = height;
+    if (!content_type.empty())
+        entry.item.media_type = std::string(content_type);
+    create.uploads_done++;
+
+    if (create.uploads_done < create.entries.size())
+    {
+        const std::string new_id = stanza::uuid(account.context);
+        xmpp::pending_sticker_pack_create moved = std::move(create);
+        account.pending_sticker_pack_creates.erase(it);
+        account.pending_sticker_pack_creates[new_id] = std::move(moved);
+        send_pack_slot_request(account, new_id,
+                               account.pending_sticker_pack_creates[new_id]);
+        return;
+    }
+
+    xmpp::pending_sticker_pack_create finished = std::move(create);
+    account.pending_sticker_pack_creates.erase(it);
+
+    xmpp::sticker_pack pack;
+    pack.name = finished.name;
+    pack.summary = finished.summary;
+    for (const auto &e : finished.entries)
+        pack.items.push_back(e.item);
+    auto [pack_id, full_hash] =
+        xmpp::compute_pack_id(pack.name, pack.summary, pack.items);
+    pack.id = pack_id;
+    pack.hash_algo = "sha-256";
+    pack.hash_value = full_hash;
+
+    publish_sticker_pack(account, pack);
+    ui->printf_network(fmt::format(
+        "Created sticker pack '{}' ({}) with {} stickers",
+        pack.name, pack.id, pack.items.size()));
+}
 
 void handle_sticker_pack_fetch_result(weechat::account &account,
                                       std::string_view jid,
@@ -201,26 +437,7 @@ void handle_sticker_pack_fetch_result(weechat::account &account,
             return;
         }
 
-        auto pack_spec = xmpp::make_pack_spec(pack);
-        auto item = stanza::xep0060::item().id(pack.id).payload(pack_spec);
-        auto pubsub_el = stanza::xep0060::pubsub()
-            .publish(stanza::xep0060::publish("urn:xmpp:stickers:0").item(item));
-        // §4.3: pack nodes SHOULD use access model 'open' so others can fetch.
-        auto form = stanza::xep0004::form("submit")
-            .add_hidden("FORM_TYPE",
-                        "http://jabber.org/protocol/pubsub#publish-options")
-            .add_text("pubsub#access_model", "open");
-        pubsub_el.publish_options(
-            stanza::xep0060::publish_options().child_spec(form));
-
-        const std::string bare_jid = ::jid(nullptr, account.jid()).bare;
-        auto iq = stanza::iq()
-            .type("set")
-            .id(stanza::uuid(account.context))
-            .from(account.jid())
-            .to(bare_jid)
-            .pubsub(pubsub_el);
-        account.connection.send(iq.build(account.context).get());
+        publish_sticker_pack(account, pack);
 
         ui->printf_network(fmt::format(
             "Imported sticker pack '{}' ({}) to your PEP node ({} stickers)",

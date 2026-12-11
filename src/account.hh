@@ -45,6 +45,7 @@
 #include "user.hh"
 #include "ui/picker.hh"
 #include "xmpp/embed.hh"
+#include "xmpp/sticker_pack.hh"
 
 namespace xmpp { struct data_form; }
 
@@ -155,6 +156,9 @@ namespace weechat
             // Non-empty when this upload belongs to a pending feed post (embed tag).
             // Set to the upload slot IQ id that originated this upload.
             std::string feed_post_upload_id;
+            // XEP-0449: non-empty when this upload belongs to a pending
+            // sticker-pack creation. Set to the upload slot IQ id.
+            std::string sticker_pack_upload_id;
             // XEP-0448: Encrypted File Sharing fields (set when channel has OMEMO active)
             bool encrypted = false;            // true when upload was AES-256-GCM encrypted
             std::string esfs_key_b64;          // Base64(32-byte AES-256 key)
@@ -479,6 +483,11 @@ namespace weechat
         // Embed template: pending feed posts waiting for XEP-0363 uploads.
         // Maps upload request IQ id → pending post state.
         std::unordered_map<std::string, xepher::pending_feed_post> pending_feed_posts;
+
+        // XEP-0449: pending sticker-pack creations waiting for XEP-0363 uploads.
+        // Maps upload request IQ id → creation state.
+        std::unordered_map<std::string, ::xmpp::pending_sticker_pack_create>
+            pending_sticker_pack_creates;
 
         // Save a draft of a pending post to $weechat_data_dir/xmpp/drafts/ and
         // return the path. Used when an embed upload fails so the user doesn't

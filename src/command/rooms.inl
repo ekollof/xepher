@@ -522,12 +522,97 @@ int command__stickerpack(const void *pointer, void *data,
     const bool is_list   = sub == "list" || sub.empty();
     const bool is_show   = sub == "show";
     const bool is_import = sub == "import";
-    if (!is_list && !is_show && !is_import)
+    const bool is_create = sub == "create";
+    if (!is_list && !is_show && !is_import && !is_create)
     {
         ui->printf_error(fmt::format(
             "{}: usage: /stickerpack list [jid] | show <jid> <item-id> | "
-            "import <jid> <item-id>",
+            "import <jid> <item-id> | create <dir> <name> [summary]",
             WEECHAT_XMPP_PLUGIN_NAME));
+        return WEECHAT_RC_OK;
+    }
+
+    if (is_create)
+    {
+        if (argc < 4)
+        {
+            ui->printf_error(fmt::format(
+                "{}: usage: /stickerpack create <dir> <name> [summary]",
+                WEECHAT_XMPP_PLUGIN_NAME));
+            return WEECHAT_RC_OK;
+        }
+        if (ptr_account->upload_service.empty())
+        {
+            ui->printf_error(fmt::format(
+                "{}: sticker pack creation requires an upload service — "
+                "none discovered yet (try reconnecting)",
+                WEECHAT_XMPP_PLUGIN_NAME));
+            return WEECHAT_RC_OK;
+        }
+
+        const std::string dir = expand_tilde_path(argv[2]);
+        std::error_code ec;
+        if (!std::filesystem::is_directory(dir, ec))
+        {
+            ui->printf_error(fmt::format(
+                "{}: /stickerpack create: '{}' is not a directory",
+                WEECHAT_XMPP_PLUGIN_NAME, dir));
+            return WEECHAT_RC_OK;
+        }
+
+        std::vector<std::filesystem::path> files;
+        for (const auto &de : std::filesystem::directory_iterator(dir, ec))
+        {
+            if (!de.is_regular_file(ec))
+                continue;
+            const std::string fname = de.path().filename().string();
+            std::string lower = fname;
+            std::ranges::transform(lower, lower.begin(),
+                                   [](unsigned char c) { return std::tolower(c); });
+            if (lower == "icon.png")
+                continue; // pack icon, not a sticker (Movim convention)
+            const std::string ct = ::xmpp::content_type_from_upload_filename(
+                sanitize_upload_filename(fname));
+            if (!ct.starts_with("image/"))
+                continue;
+            files.push_back(de.path());
+        }
+        std::ranges::sort(files);
+        if (files.empty())
+        {
+            ui->printf_error(fmt::format(
+                "{}: /stickerpack create: no image files found in {}",
+                WEECHAT_XMPP_PLUGIN_NAME, dir));
+            return WEECHAT_RC_OK;
+        }
+
+        xmpp::pending_sticker_pack_create create;
+        create.name    = argv[3];
+        create.summary = argc >= 5 ? argv_eol[4] : "";
+        create.buffer  = buffer;
+        for (const auto &path : files)
+        {
+            xmpp::sticker_pack_create_entry entry;
+            entry.filepath   = path.string();
+            entry.filename   = path.filename().string();
+            entry.item.desc  = path.stem().string();
+            entry.item.name  = entry.filename;
+            entry.item.media_type = ::xmpp::content_type_from_upload_filename(
+                sanitize_upload_filename(entry.filename));
+            create.entries.push_back(std::move(entry));
+        }
+
+        const size_t count = create.entries.size();
+        if (begin_sticker_pack_create(*ptr_account, std::move(create)).empty())
+        {
+            ui->printf_error(fmt::format(
+                "{}: /stickerpack create: no stickers to upload",
+                WEECHAT_XMPP_PLUGIN_NAME));
+            return WEECHAT_RC_OK;
+        }
+        ui->printf_network(fmt::format(
+            "Creating sticker pack '{}' ({} stickers) — uploading…",
+            argv[3], count));
         return WEECHAT_RC_OK;
     }
 
