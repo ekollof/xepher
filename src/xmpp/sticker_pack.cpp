@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <ranges>
 #include <string_view>
 #include <utility>
@@ -237,6 +238,29 @@ namespace xmpp {
                          static_cast<size_t>(enc_len));
         // First 144 bits = first 24 Base64 characters.
         return {full.substr(0, 24), full};
+    }
+
+    std::unordered_map<std::string, std::string>
+    read_pack_descs(std::string_view dir)
+    {
+        std::unordered_map<std::string, std::string> descs;
+        std::ifstream in(std::filesystem::path(dir) / "descs.tsv");
+        if (!in)
+            return descs;
+
+        std::string line;
+        while (std::getline(in, line))
+        {
+            if (!line.empty() && line.back() == '\r')
+                line.pop_back();
+            if (line.empty() || line.front() == '#')
+                continue;
+            const auto tab = line.find('\t');
+            if (tab == std::string::npos || tab == 0 || tab + 1 >= line.size())
+                continue;
+            descs[line.substr(0, tab)] = line.substr(tab + 1);
+        }
+        return descs;
     }
 
 } // namespace xmpp

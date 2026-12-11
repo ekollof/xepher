@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -58,6 +59,12 @@ namespace xmpp {
     [[nodiscard]] XMPP_TEST_EXPORT std::pair<std::string, std::string>
     compute_pack_id(std::string_view name, std::string_view summary,
                     const std::vector<sticker_pack_item> &items);
+
+    // Read optional per-file desc overrides from <dir>/descs.tsv
+    // ("filename<TAB>desc" per line, '#' comments and blank lines skipped).
+    // Returns an empty map when the file is absent.
+    [[nodiscard]] XMPP_TEST_EXPORT std::unordered_map<std::string, std::string>
+    read_pack_descs(std::string_view dir);
 
     // Pack creation state: sequential XEP-0363 uploads of a local directory.
     struct sticker_pack_create_entry {

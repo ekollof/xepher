@@ -524,13 +524,40 @@ int command__stickerpack(const void *pointer, void *data,
     const bool is_import = sub == "import";
     const bool is_create = sub == "create";
     const bool is_send   = sub == "send";
-    if (!is_list && !is_show && !is_import && !is_create && !is_send)
+    const bool is_delete = sub == "delete";
+    if (!is_list && !is_show && !is_import && !is_create && !is_send
+        && !is_delete)
     {
         ui->printf_error(fmt::format(
             "{}: usage: /stickerpack list [jid] | show <jid> <item-id> | "
             "import <jid> <item-id> | create <dir> <name> [summary] | "
-            "send <jid> <item-id> <n>",
+            "send <jid> <item-id> <n> | delete <item-id>",
             WEECHAT_XMPP_PLUGIN_NAME));
+        return WEECHAT_RC_OK;
+    }
+
+    if (is_delete)
+    {
+        if (argc < 3)
+        {
+            ui->printf_error(fmt::format(
+                "{}: usage: /stickerpack delete <item-id> (own pack)",
+                WEECHAT_XMPP_PLUGIN_NAME));
+            return WEECHAT_RC_OK;
+        }
+        const std::string pack_id = argv[2];
+        const std::string bare_jid = ::jid(nullptr, ptr_account->jid()).bare;
+        auto iq = stanza::iq()
+            .type("set")
+            .id(stanza::uuid(ptr_account->context))
+            .from(ptr_account->jid())
+            .to(bare_jid)
+            .pubsub(stanza::xep0060::pubsub().retract(
+                stanza::xep0060::retract("urn:xmpp:stickers:0")
+                    .item(stanza::xep0060::item().id(pack_id))));
+        ptr_account->connection.send(iq.build(ptr_account->context).get());
+        ui->printf_network(fmt::format(
+            "Retracting sticker pack {} from your PEP node…", pack_id));
         return WEECHAT_RC_OK;
     }
 
@@ -619,6 +646,8 @@ int command__stickerpack(const void *pointer, void *data,
             return WEECHAT_RC_OK;
         }
 
+        const auto desc_overrides = xmpp::read_pack_descs(dir);
+
         xmpp::pending_sticker_pack_create create;
         create.name    = argv[3];
         create.summary = argc >= 5 ? argv_eol[4] : "";
@@ -628,7 +657,9 @@ int command__stickerpack(const void *pointer, void *data,
             xmpp::sticker_pack_create_entry entry;
             entry.filepath   = path.string();
             entry.filename   = path.filename().string();
-            entry.item.desc  = path.stem().string();
+            entry.item.desc  = desc_overrides.contains(entry.filename)
+                ? desc_overrides.at(entry.filename)
+                : path.stem().string();
             entry.item.name  = entry.filename;
             entry.item.media_type = ::xmpp::content_type_from_upload_filename(
                 sanitize_upload_filename(entry.filename));

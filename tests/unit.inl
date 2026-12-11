@@ -75,6 +75,8 @@
 // ── stdlib ────────────────────────────────────────────────────────────────────
 #include <cstring>
 #include <ctime>
+#include <filesystem>
+#include <fstream>
 #include <string>
 #include <fmt/chrono.h>
 // ── libstrophe ────────────────────────────────────────────────────────────────
@@ -97,9 +99,7 @@ struct unit_strophe_env {
         xmpp_shutdown();
     }
 };
-
 }  // namespace
-
 // =============================================================================
 // TEST CASES – Group A: pure stdlib / C++23 (src/util.cpp, src/message.cpp)
 // =============================================================================
@@ -5174,5 +5174,36 @@ TEST_CASE("XEP-0107/XEP-0108 mood and activity parse")
     CHECK(!xmpp::parse_mood(xmpp::StanzaView(geo)).has_value());
     CHECK(!xmpp::parse_activity(xmpp::StanzaView(geo)).has_value());
     xmpp_stanza_release(geo);
+}
+
+TEST_CASE("XEP-0449 descs.tsv overrides")
+{
+    namespace fs = std::filesystem;
+    const fs::path dir = fs::temp_directory_path() / "xepher_pack_descs_test";
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    fs::create_directories(dir);
+
+    // Absent file -> empty map.
+    CHECK(xmpp::read_pack_descs(dir.string()).empty());
+
+    {
+        std::ofstream out(dir / "descs.tsv");
+        out << "# comment line\n";
+        out << "\n";
+        out << "a.png\t😌 relaxed\n";
+        out << "b.png\t😡 angry\r\n";
+        out << "no-tab-line\n";
+        out << "\tc.png\n";
+        out << "empty.png\t\n";
+    }
+    const auto descs = xmpp::read_pack_descs(dir.string());
+    fs::remove_all(dir, ec);
+
+    REQUIRE(descs.size() == 2);
+    CHECK(descs.at("a.png") == "😌 relaxed");
+    CHECK(descs.at("b.png") == "😡 angry"); // CR stripped
+    CHECK(!descs.contains("c.png"));
+    CHECK(!descs.contains("empty.png"));
 }
 

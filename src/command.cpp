@@ -640,10 +640,12 @@ void command__init()
     hook = weechat_hook_command(
         "stickerpack",
         N_("browse or import sticker packs (XEP-0449)"),
-        N_("list [jid] | show <jid> <item-id> | import <jid> <item-id> | create <dir> <name> [summary] | send <jid> <item-id> <n>"),
+        N_("list [jid] | show <jid> <item-id> | import <jid> <item-id> | create <dir> <name> [summary] | send <jid> <item-id> <n> | delete <item-id>"),
         N_("Sticker packs live on PEP node urn:xmpp:stickers:0.\n\n"
-           "create uploads every image in <dir> (icon.png skipped, desc = filename stem),\n"
+           "create uploads every image in <dir> (icon.png skipped, desc = filename stem\n"
+           "or <dir>/descs.tsv override: 'filename<TAB>desc' per line),\n"
            "computes the §4.3.2 pack hash id, and publishes the pack.\n\n"
+           "delete retracts one of your own packs by item id.\n\n"
            "Examples:\n"
            "  /stickerpack list\n"
            "  /stickerpack list romeo@montague.lit\n"

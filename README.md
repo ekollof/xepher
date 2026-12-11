@@ -1328,8 +1328,9 @@ the configured graphics backend:
   `/stickerpack show <jid> <item-id>`, `/stickerpack import <jid> <item-id>`
   (copies the pack to your own PEP node, preserving its id; restricted packs
   are refused), and `/stickerpack create <dir> <name> [summary]` (uploads a
-  directory's images — `icon.png` skipped, desc = filename stem — and
-  publishes with a §4.3.2 pack hash id). From a chat buffer,
+  directory's images — `icon.png` skipped, desc = filename stem or a
+  `descs.tsv` override in the directory — and publishes with a §4.3.2 pack
+  hash id; `/stickerpack delete <item-id>` retracts your own pack). From a chat buffer,
   `/stickerpack send <jid> <item-id> <n>` sends sticker *n* from a pack
   (§4.4; numbers come from `/stickerpack show`).
 - **XEP-0514 custom emoji** — `<emoji xmlns='urn:xmpp:markup:emoji:0'/>` spans in
