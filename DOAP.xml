@@ -672,7 +672,7 @@
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0492.html' />
         <xmpp:status>partial</xmpp:status>
         <xmpp:version>0.2.0</xmpp:version>
-        <xmpp:note xml:lang='en'>Chat Notification Settings (Experimental) - per-chat preference (always/on-mention/never) stored in XEP-0402 bookmark &lt;extensions&gt;&lt;notify xmlns='urn:xmpp:notification-settings:1'&gt;; /notify [jid] [always|on-mention|never] gets or sets preference and re-publishes bookmark; fallback element without identity-category/identity-type used for cross-client interop</xmpp:note>
+        <xmpp:note xml:lang='en'>Chat Notification Settings (Experimental) - per-chat preference (always/on-mention/never) stored in XEP-0402 bookmark &lt;extensions&gt;&lt;notify xmlns='urn:xmpp:notification-settings:1'&gt;; /notify [jid] [always|on-mention|never] gets or sets preference and re-publishes bookmark; fallback element without identity-category/identity-type used for cross-client interop; identity-scoped elements (incl. &lt;advanced/&gt; subtrees) are preserved verbatim across republishes and the effective setting is resolved by specificity (client/pc exact &gt; category &gt; fallback) per §3</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 

@@ -52,6 +52,7 @@
 #include "xmpp/sticker_pack.hh"
 #include "xmpp/geoloc.hh"
 #include "xmpp/mood_activity.hh"
+#include "xmpp/notify_settings.hh"
 #include "xmpp/message_bob.hh"
 #include "xmpp/message_mentions.hh"
 #include "xmpp/message_moved.hh"
@@ -103,7 +104,6 @@ struct unit_strophe_env {
 // =============================================================================
 // TEST CASES – Group A: pure stdlib / C++23 (src/util.cpp, src/message.cpp)
 // =============================================================================
-
 TEST_CASE("char_cmp semantics")
 {
     // Returns non-zero when the two pointed-to chars are equal
@@ -5337,5 +5337,59 @@ TEST_CASE("XEP-0080 civil location fields build and parse")
     CHECK(loc->postalcode == "35000");
     CHECK(xmpp::format_geoloc_summary(*loc) ==
           "48.171761, -3.3667986 — Rennes, France (Away for the weekend)");
+}
+
+TEST_CASE("XEP-0492 notify elements specificity and preservation")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    xmpp_stanza_t *notify = xmpp_stanza_new_from_string(
+        env.ctx,
+        "<notify xmlns='urn:xmpp:notification-settings:1'>"
+        "<always identity-category='client' identity-type='phone'/>"
+        "<never identity-category='client' identity-type='pc'>"
+        "<advanced><custom xmlns='custom:ns-1'/></advanced></never>"
+        "<on-mention identity-category='client'/>"
+        "<always/>"
+        "</notify>");
+    REQUIRE(notify != nullptr);
+    const auto elements =
+        xmpp::parse_notify_elements(xmpp::StanzaView(notify), env.ctx);
+    xmpp_stanza_release(notify);
+    REQUIRE(elements.size() == 4);
+
+    // client/pc: exact scoped element wins over category and fallback.
+    auto pc = xmpp::effective_notify_setting(elements, "client", "pc");
+    REQUIRE(pc.has_value());
+    CHECK(*pc == "never");
+    // client/phone: its own scoped element.
+    auto phone = xmpp::effective_notify_setting(elements, "client", "phone");
+    REQUIRE(phone.has_value());
+    CHECK(*phone == "always");
+    // Unknown identity: fallback.
+    auto other = xmpp::effective_notify_setting(elements, "gateway", "gw1");
+    REQUIRE(other.has_value());
+    CHECK(*other == "always");
+    // Category-only element applies to client/web (no exact match).
+    auto web = xmpp::effective_notify_setting(elements, "client", "web");
+    REQUIRE(web.has_value());
+    CHECK(*web == "on-mention");
+
+    // Advanced subtree preserved through rebuild.
+    const auto &scoped = elements[1];
+    CHECK(scoped.advanced_xml.contains("custom:ns-1"));
+    auto spec = xmpp::make_notify_spec(env.ctx, elements, "");
+    const std::string xml = stanza_to_xml(env.ctx, spec.build(env.ctx).get());
+    CHECK(xml.contains("<notify xmlns=\"urn:xmpp:notification-settings:1\">"));
+    CHECK(xml.contains("identity-category=\"client\" identity-type=\"pc\""));
+    CHECK(xml.contains("custom:ns-1"));
+    CHECK(xml.contains("<advanced>"));
+
+    // Empty model falls back to the single fallback element.
+    auto bare = xmpp::make_notify_spec(env.ctx, {}, "never");
+    const std::string bare_xml =
+        stanza_to_xml(env.ctx, bare.build(env.ctx).get());
+    CHECK(bare_xml.contains("<never/>"));
 }
 

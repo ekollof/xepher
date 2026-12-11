@@ -1206,7 +1206,7 @@ void weechat::account::send_bookmarks()
 
     // conference spec — <conference xmlns='urn:xmpp:bookmarks:1' ...>
     struct conference_spec : stanza::spec {
-        conference_spec(const weechat::account::bookmark_item &bm) : spec("conference") {
+        conference_spec(const weechat::account::bookmark_item &bm, xmpp_ctx_t *ctx) : spec("conference") {
             attr("xmlns", "urn:xmpp:bookmarks:1");
             if (!bm.name.empty())  attr("name", bm.name);
             if (bm.autojoin)       attr("autojoin", "true");
@@ -1216,24 +1216,15 @@ void weechat::account::send_bookmarks()
                 } nick_ch(bm.nick);
                 child(nick_ch);
             }
-            // XEP-0492: persist per-chat notification preference in <extensions>
-            if (!bm.notify_setting.empty()) {
-                struct setting_spec : stanza::spec {
-                    setting_spec(std::string_view name) : spec(name) {}
-                };
-                struct notify_spec : stanza::spec {
-                    notify_spec(std::string_view setting) : spec("notify") {
-                        attr("xmlns", "urn:xmpp:notification-settings:1");
-                        setting_spec s(setting);
-                        child(s);
-                    }
-                };
+            // XEP-0492: persist per-chat notification preference in <extensions>,
+            // preserving identity-scoped elements and <advanced/> subtrees.
+            if (!bm.notify_elements.empty() || !bm.notify_setting.empty()) {
                 struct extensions_spec : stanza::spec {
-                    extensions_spec(std::string_view setting) : spec("extensions") {
-                        notify_spec n(setting);
-                        child(n);
+                    extensions_spec(stanza::spec notify) : spec("extensions") {
+                        child(std::move(notify));
                     }
-                } ext_ch(bm.notify_setting);
+                } ext_ch(::xmpp::make_notify_spec(ctx, bm.notify_elements,
+                                                  bm.notify_setting));
                 child(ext_ch);
             }
         }
@@ -1242,7 +1233,7 @@ void weechat::account::send_bookmarks()
     auto publish_el = stanza::xep0060::publish("urn:xmpp:bookmarks:1");
     for (const auto& [_, bookmark] : bookmarks)
     {
-        conference_spec conf_ch(bookmark);
+        conference_spec conf_ch(bookmark, context);
         publish_el.item(stanza::xep0060::item().id(bookmark.jid).payload(conf_ch));
     }
 

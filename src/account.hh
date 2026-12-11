@@ -45,6 +45,7 @@
 #include "user.hh"
 #include "ui/picker.hh"
 #include "xmpp/embed.hh"
+#include "xmpp/notify_settings.hh"
 #include "xmpp/sticker_pack.hh"
 
 namespace xmpp { struct data_form; }
@@ -102,7 +103,11 @@ namespace weechat
             bool autojoin;
             // XEP-0492: per-chat notification preference ("always", "on-mention", "never").
             // Empty string means unset (default: "always" for direct/private, "on-mention" for public MUC).
+            // notify_setting is the effective value for our identity
+            // (client/pc); notify_elements preserves every identity-scoped
+            // element (incl. <advanced/> subtrees) across republishes.
             std::string notify_setting;
+            std::vector<::xmpp::notify_element> notify_elements;
         };
 
         struct upload_request

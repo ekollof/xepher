@@ -292,30 +292,21 @@ void weechat::connection::handle_pubsub_pep_event(xmpp_stanza_t *stanza, std::st
                 account.bookmarks[item_id].nick = nick_text ? nick_text : "";
                 account.bookmarks[item_id].autojoin = do_autojoin;
 
-                // XEP-0492: read notification setting from <extensions><notify>.
+                // XEP-0492: read notification settings from <extensions><notify>:
+                // preserve every identity-scoped element (incl. <advanced/>)
+                // and resolve the effective value for our identity (client/pc).
                 const ::xmpp::StanzaView extensions_elem = conference.child("extensions");
                 if (extensions_elem.valid())
                 {
                     const ::xmpp::StanzaView notify_elem = extensions_elem.child("notify", "urn:xmpp:notification-settings:1");
                     if (notify_elem.valid())
                     {
-                        // Pick the most specific fallback element (no identity attrs).
-                        // Priority: <always>, <on-mention>, <never> (fallback without attrs).
-                        static constexpr const char *levels[] = { "always", "on-mention", "never" };
-                        for (const char *lvl : levels)
-                        {
-                            for (const ::xmpp::StanzaView notify_child : ::xmpp::StanzaView(notify_elem))
-                            {
-                                const char *cname = notify_child.name().data();
-                                if (cname && weechat_strcasecmp(cname, lvl) == 0
-                                    && notify_child.attr_string("identity-category").empty())
-                                {
-                                    account.bookmarks[item_id].notify_setting = lvl;
-                                    goto xep0492_done;
-                                }
-                            }
-                        }
-                        xep0492_done:;
+                        auto &bm = account.bookmarks[item_id];
+                        bm.notify_elements = ::xmpp::parse_notify_elements(
+                            notify_elem, account.context);
+                        auto eff = ::xmpp::effective_notify_setting(
+                            bm.notify_elements, "client", "pc");
+                        bm.notify_setting = eff ? *eff : std::string{};
                     }
                 }
                 

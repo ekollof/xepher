@@ -71,7 +71,25 @@ int command__notify(const void *pointer, void *data,
         ptr_account->bookmarks[target_jid].jid = target_jid;
     }
 
-    ptr_account->bookmarks[target_jid].notify_setting = level;
+    auto &bm = ptr_account->bookmarks[target_jid];
+    // XEP-0492 §3: update the fallback element (creating it if absent) and
+    // our own client/pc-scoped element if present; other identities'
+    // elements and <advanced/> subtrees are preserved on republish.
+    bool have_fallback = false;
+    std::ranges::for_each(bm.notify_elements, [&](xmpp::notify_element &el) {
+        if (el.category.empty() && el.type.empty())
+        {
+            el.level = level;
+            have_fallback = true;
+        }
+        else if (el.category == "client" && el.type == "pc")
+        {
+            el.level = level;
+        }
+    });
+    if (!have_fallback)
+        bm.notify_elements.push_back({level, "", "", ""});
+    bm.notify_setting = level;
 
         weechat::UiPort::for_buffer(ptr_account->buffer)->printf_network(fmt::format("{}: notification setting for {} set to '{}'", WEECHAT_XMPP_PLUGIN_NAME, target_jid.c_str(), level.c_str()));
 

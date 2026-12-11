@@ -1099,7 +1099,7 @@ in command history; the editor itself excludes its input from history.
 | `/msg <text>` | Send a message to the current buffer |
 | `/me <text>` | Send a `/me` action (XEP-0245) |
 | `/ephemeral <seconds> <text>` | Send an ephemeral message that disappears after N seconds (XEP-0466) |
-| `/notify [<jid>] [always\|on-mention\|never]` | Get or set per-chat notification preference (XEP-0492) |
+| `/notify [<jid>] [always\|on-mention\|never]` | Get or set per-chat notification preference (XEP-0492; identity-scoped settings from other clients are preserved and resolved by specificity) |
 | `/invite [--mediated] <jid> [reason]` | Invite a user to the current MUC (XEP-0249 direct by default; `--mediated` for XEP-0045 §7.8.2) |
 | `/decline [room inviter [reason]]` | Decline a pending mediated MUC invitation (XEP-0045 §7.8.2; account buffer) |
 | `/convert <room@service> [extra-jid...]` | Convert a 1-1 chat into a MUC room (XEP-0045 §7.9; joins/creates room, sends `<continue/>` mediated invites; history not copied) |
