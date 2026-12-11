@@ -1437,7 +1437,7 @@ attempt to decrypt the same encrypted message twice.
 
 | Command | Description |
 |---------|-------------|
-| `/disco [jid]` | Discover services and features (XEP-0030) |
+| `/disco [items] [jid] [node]` | Discover services and features (XEP-0030); optional disco node enables occupant queries (`/disco room@service/nick`, §6.6) and contact room lists (`/disco items contact@host/res http://jabber.org/protocol/muc#rooms`, §6.7) |
 | `/disco summary` | Cached server discovery: domain features, components, derived capabilities |
 | `/disco summary refresh` | Re-query domain `disco#info` + `disco#items`, then print summary |
 | `/adhoc <jid> [node] [id] [--action=ACTION] [field=value ...]` | Discover and execute ad-hoc commands, navigate stages, or cancel (XEP-0050) |

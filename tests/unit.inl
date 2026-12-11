@@ -5255,3 +5255,39 @@ TEST_CASE("XEP-0045 registration request form parse")
     xmpp_stanza_release(voice);
 }
 
+TEST_CASE("XEP-0030 disco query node builders")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    auto items_iq = stanza::iq().type("get").id("d1")
+        .to("wiccarocks@shakespeare.lit/laptop")
+        .query_items(stanza::xep0030::query_items(
+            "http://jabber.org/protocol/muc#rooms"));
+    const std::string items_xml =
+        stanza_to_xml(env.ctx, items_iq.build(env.ctx).get());
+    CHECK(items_xml.contains(
+        "<query xmlns=\"http://jabber.org/protocol/disco#items\" "
+        "node=\"http://jabber.org/protocol/muc#rooms\"/>"));
+
+    auto info_iq = stanza::iq().type("get").id("d2")
+        .to("coven@chat.shakespeare.lit/thirdwitch");
+    // stanza::iq also inherits xep0049::iq::query — disambiguate like /disco.
+    static_cast<stanza::xep0030::iq &>(info_iq)
+        .query(stanza::xep0030::query("x-roomuser-item"));
+    const std::string info_xml =
+        stanza_to_xml(env.ctx, info_iq.build(env.ctx).get());
+    CHECK(info_xml.contains(
+        "<query xmlns=\"http://jabber.org/protocol/disco#info\" "
+        "node=\"x-roomuser-item\"/>"));
+
+    // Empty node omits the attribute entirely (previous behaviour).
+    auto bare_iq = stanza::iq().type("get").id("d3").to("example.org")
+        .query_items(stanza::xep0030::query_items(""));
+    const std::string bare_xml =
+        stanza_to_xml(env.ctx, bare_iq.build(env.ctx).get());
+    CHECK(bare_xml.contains(
+        "<query xmlns=\"http://jabber.org/protocol/disco#items\"/>"));
+    CHECK(!bare_xml.contains("node="));
+}
+

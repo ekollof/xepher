@@ -291,17 +291,23 @@ int command__disco(const void *pointer, void *data,
         return WEECHAT_RC_OK;
     }
 
+    // Optional disco node (e.g. http://jabber.org/protocol/muc#rooms on a
+    // contact full JID, XEP-0045 §6.7; occupants via room/nick, §6.6).
+    const std::string node = argc > jid_arg + 1 ? argv[jid_arg + 1] : "";
+
     std::string id = stanza::uuid(ptr_account->context);
 
     auto iq_s = stanza::iq().type("get").id(id).to(target);
     if (do_items)
     {
-        static_cast<stanza::xep0030::iq&>(iq_s).query_items();
+        static_cast<stanza::xep0030::iq&>(iq_s).query_items(
+            stanza::xep0030::query_items(node));
         ptr_account->user_disco_items_queries.insert(id);
     }
     else
     {
-        static_cast<stanza::xep0030::iq&>(iq_s).query();
+        static_cast<stanza::xep0030::iq&>(iq_s).query(
+            stanza::xep0030::query(node));
         ptr_account->user_disco_queries.insert(id);
     }
     ptr_account->connection.send(iq_s.build(ptr_account->context).get());

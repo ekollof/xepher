@@ -536,11 +536,12 @@ void command__init()
     hook = weechat_hook_command(
         "disco",
         N_("discover services and features (XEP-0030)"),
-        N_("[summary|items] [jid]"),
+        N_("[summary|items] [jid] [node]"),
         N_("summary: show cached server discovery and derived capabilities\n"
            "summary refresh: re-query domain disco#info and disco#items\n"
            "items: list child items (nodes/services) instead of features\n"
            "  jid: optional target JID (defaults to server domain)\n"
+           "  node: optional disco node to query on the target\n"
            "\n"
            "Examples:\n"
            "  /disco summary                - cached server/features/components view\n"
@@ -548,7 +549,9 @@ void command__init()
            "  /disco                        - query server for identities and features\n"
            "  /disco conference.example.org - query a specific service\n"
            "  /disco items                  - list items/nodes on server\n"
-           "  /disco items pubsub.example.org - list PubSub nodes on a service"),
+           "  /disco items pubsub.example.org - list PubSub nodes on a service\n"
+           "  /disco room@conference.example.org/nick - query a room occupant (XEP-0045 §6.6)\n"
+           "  /disco items contact@example.org/phone http://jabber.org/protocol/muc#rooms - rooms a contact is in (§6.7)"),
         "summary|items", &command__disco, nullptr, nullptr);
     if (!hook)
         weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /disco");
