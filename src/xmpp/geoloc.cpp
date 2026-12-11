@@ -1,0 +1,50 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, version 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/.
+
+#include <string_view>
+
+#include "xmpp/geoloc.hh"
+
+namespace xmpp {
+
+    std::optional<geoloc_data> parse_geoloc(const StanzaView &geoloc_el)
+    {
+        if (!geoloc_el.valid() || geoloc_el.name() != "geoloc")
+            return std::nullopt;
+
+        geoloc_data loc;
+        loc.lat       = geoloc_el.child("lat").text();
+        loc.lon       = geoloc_el.child("lon").text();
+        loc.locality  = geoloc_el.child("locality").text();
+        loc.region    = geoloc_el.child("region").text();
+        loc.country   = geoloc_el.child("country").text();
+        loc.text      = geoloc_el.child("text").text();
+        loc.timestamp = geoloc_el.child("timestamp").text();
+        return loc;
+    }
+
+    std::string format_geoloc_summary(const geoloc_data &loc)
+    {
+        std::string out;
+        auto append = [&](std::string_view part, std::string_view sep) {
+            if (part.empty())
+                return;
+            if (!out.empty())
+                out += sep;
+            out += part;
+        };
+
+        if (!loc.lat.empty() || !loc.lon.empty())
+            out = loc.lat.empty() ? loc.lon
+                                  : (loc.lon.empty() ? loc.lat
+                                                     : loc.lat + ", " + loc.lon);
+        append(loc.locality.empty() ? loc.region : loc.locality,
+               out.empty() ? "" : " — ");
+        append(loc.country, out.empty() ? "" : ", ");
+        if (!loc.text.empty())
+            append("(" + loc.text + ")", out.empty() ? "" : " ");
+        return out;
+    }
+
+} // namespace xmpp

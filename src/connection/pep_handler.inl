@@ -152,6 +152,30 @@ void weechat::connection::handle_pubsub_pep_event(xmpp_stanza_t *stanza, std::st
             xmpp_stanza_release(iq);
         }
 
+        // XEP-0080: User Location — render contact location updates (and
+        // empty-element stops) in the account buffer; own events are skipped.
+        if (!items_node.empty() && weechat_strcasecmp(items_node.c_str(), "http://jabber.org/protocol/geoloc") == 0)
+        {
+            const char *from_jid = from ? from : own_jid;
+            const std::string from_bare = ::jid(nullptr, from_jid).bare;
+            const std::string own_bare = ::jid(nullptr, own_jid).bare;
+            if (weechat_strcasecmp(from_bare.c_str(), own_bare.c_str()) != 0)
+            {
+                const ::xmpp::StanzaView item = items.child("item");
+                auto loc = item.valid()
+                    ? ::xmpp::parse_geoloc(item.child("geoloc"))
+                    : std::nullopt;
+                auto ui = weechat::UiPort::for_buffer(account.buffer);
+                if (loc && !loc->empty())
+                    ui->printf_network(fmt::format(
+                        "{} location: {}",
+                        from_bare, ::xmpp::format_geoloc_summary(*loc)));
+                else
+                    ui->printf_network(fmt::format(
+                        "{} stopped publishing location", from_bare));
+            }
+        }
+
         // XEP-0402: PEP Native Bookmarks — incremental push notification.
         // The server sends individual <item> or <retract> events; this is
         // NOT a full dump, so we MUST NOT clear the bookmarks map here.

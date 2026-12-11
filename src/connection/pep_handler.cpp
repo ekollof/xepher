@@ -25,6 +25,7 @@
 #include "connection/internal.hh"
 #include "omemo.hh"
 #include "xmpp/atom.hh"
+#include "xmpp/geoloc.hh"
 #include "xmpp/message_pep.hh"
 #include "xmpp/message_pep_feed.hh"
 #include "xmpp/iq_bookmarks.hh"

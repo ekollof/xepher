@@ -50,6 +50,7 @@
 #include "xmpp/message_aesgcm.hh"
 #include "xmpp/message_sticker_emoji.hh"
 #include "xmpp/sticker_pack.hh"
+#include "xmpp/geoloc.hh"
 #include "xmpp/message_bob.hh"
 #include "xmpp/message_mentions.hh"
 #include "xmpp/message_moved.hh"
@@ -75,7 +76,6 @@
 #include <ctime>
 #include <string>
 #include <fmt/chrono.h>
-
 // ── libstrophe ────────────────────────────────────────────────────────────────
 #include <strophe.h>
 
@@ -5067,5 +5067,53 @@ TEST_CASE("XEP-0449 pack id computation")
         "Be cute or be cynical, this little kitten works both ways.", items);
     CHECK(id3 != id1);
     CHECK(full3 != full1);
+}
+
+TEST_CASE("XEP-0080 geoloc parse and summary")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    xmpp_stanza_t *el = xmpp_stanza_new_from_string(
+        env.ctx,
+        "<geoloc xmlns='http://jabber.org/protocol/geoloc'>"
+        "<lat>45.44</lat><lon>12.33</lon>"
+        "<locality>Venice</locality><country>Italy</country>"
+        "<text>Home</text><timestamp>2004-02-19T21:12:00Z</timestamp>"
+        "</geoloc>");
+    REQUIRE(el != nullptr);
+    auto loc = xmpp::parse_geoloc(xmpp::StanzaView(el));
+    xmpp_stanza_release(el);
+    REQUIRE(loc.has_value());
+    CHECK(!loc->empty());
+    CHECK(loc->lat == "45.44");
+    CHECK(loc->locality == "Venice");
+    CHECK(xmpp::format_geoloc_summary(*loc) == "45.44, 12.33 — Venice, Italy (Home)");
+
+    // Region fallback when no locality; text omitted when absent.
+    xmpp::geoloc_data bare;
+    bare.lat = "48.171761";
+    bare.lon = "-3.3667986";
+    bare.region = "Brittany";
+    bare.country = "France";
+    CHECK(xmpp::format_geoloc_summary(bare) ==
+          "48.171761, -3.3667986 — Brittany, France");
+
+    // Empty element = stop signal parses to empty data.
+    xmpp_stanza_t *stop = xmpp_stanza_new_from_string(
+        env.ctx, "<geoloc xmlns='http://jabber.org/protocol/geoloc'/>");
+    REQUIRE(stop != nullptr);
+    auto stopped = xmpp::parse_geoloc(xmpp::StanzaView(stop));
+    xmpp_stanza_release(stop);
+    REQUIRE(stopped.has_value());
+    CHECK(stopped->empty());
+    CHECK(xmpp::format_geoloc_summary(*stopped).empty());
+
+    // Absent element does not parse.
+    xmpp_stanza_t *other = xmpp_stanza_new_from_string(
+        env.ctx, "<mood xmlns='http://jabber.org/protocol/mood'/>");
+    REQUIRE(other != nullptr);
+    CHECK(!xmpp::parse_geoloc(xmpp::StanzaView(other)).has_value());
+    xmpp_stanza_release(other);
 }
 
