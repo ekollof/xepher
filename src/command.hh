@@ -26,6 +26,7 @@ int command__bookmark(COMMAND_ARGS);
 int command__buzz(COMMAND_ARGS);
 int command__disco(COMMAND_ARGS);
 int command__edit(COMMAND_ARGS);
+int command__forward(COMMAND_ARGS);
 int command__edit_to(COMMAND_ARGS);
 int command__ephemeral(COMMAND_ARGS);
 int command__feed(COMMAND_ARGS);

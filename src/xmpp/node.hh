@@ -214,6 +214,7 @@ namespace stanza {
 #include "xep-0249.inl"
 #include "xep-0280.inl"
 #include "xep-0283.inl"
+#include "xep-0297.inl"
 #include "xep-0308.inl"
 #include "xep-0313.inl"
 #include "xep-0319.inl"
@@ -273,6 +274,7 @@ namespace stanza {
                      public xep0224::message,
                      public xep0249::message,
                      public xep0308::message,
+                     public xep0297::message,
                      public xep0333::message,
                      public xep0359::message,
                      public xep0380::message,

@@ -539,6 +539,18 @@ void command__init()
         weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /reply-to");
 
     hook = weechat_hook_command(
+        "forward",
+        N_("forward a recent message into this chat (XEP-0297)"),
+        N_("[n]"),
+        N_("Without arguments: picker of the last 20 messages in this buffer.\n"
+           "With n: forward the n-th newest message (1 = newest) immediately.\n"
+           "The wrapped stanza is reconstructed from the buffer line\n"
+           "(sender, body, timestamp, ids); rich payloads are not copied."),
+        nullptr, &command__forward, nullptr, nullptr);
+    if (!hook)
+        weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /forward");
+
+    hook = weechat_hook_command(
         "moderate",
         N_("pick a message to moderate in MUC (XEP-0425)"),
         N_("[reason]"),

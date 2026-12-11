@@ -760,9 +760,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0297.html' />
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.0</xmpp:version>
-        <xmpp:note xml:lang='en'>Forwarded Messages - used as wrapper for Message Carbons and MAM results</xmpp:note>
+        <xmpp:note xml:lang='en'>Forwarded Messages - receive: unwraps &lt;forwarded&gt; for Message Carbons and MAM results; send: /forward [n] forwards a recent buffer message wrapped in &lt;forwarded&gt; (reconstructed from the buffer line: sender, body, &lt;delay&gt; timestamp, ids; rich payloads are not copied)</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 

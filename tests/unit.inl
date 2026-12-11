@@ -5600,3 +5600,43 @@ TEST_CASE("XEP-0448 ciphertext hash parsed from encrypted element")
     CHECK(e.cipher_hashes[0].value_b64 == "Y2lwaGVyLXZhbHVl");
 }
 
+TEST_CASE("XEP-0297 forwarded message builder")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    auto inner = stanza::message()
+        .type("groupchat")
+        .from("coven@chat.shakespeare.lit/thirdwitch")
+        .to("coven@chat.shakespeare.lit")
+        .id("orig-1")
+        .body("Double, double, toil and trouble");
+    {
+        struct delay_el : stanza::spec {
+            delay_el(std::string_view stamp) : spec("delay") {
+                xmlns<urn::xmpp::delay>();
+                attr("stamp", stamp);
+            }
+        };
+        inner.child(delay_el{"2026-12-11T12:00:00Z"});
+    }
+
+    auto outer = stanza::message()
+        .type("groupchat")
+        .to("other@chat.shakespeare.lit")
+        .id("fwd-1")
+        .body("Double, double, toil and trouble");
+    outer.forwarded(inner);
+
+    const std::string xml =
+        stanza_to_xml(env.ctx, outer.build(env.ctx).get());
+    CHECK(xml.contains("<forwarded xmlns=\"urn:xmpp:forward:0\">"));
+    CHECK(xml.contains(
+        "<message id=\"orig-1\" type=\"groupchat\" "
+        "to=\"coven@chat.shakespeare.lit\" "
+        "from=\"coven@chat.shakespeare.lit/thirdwitch\">"));
+    CHECK(xml.contains("<body>Double, double, toil and trouble</body>"));
+    CHECK(xml.contains(
+        "<delay xmlns=\"urn:xmpp:delay\" stamp=\"2026-12-11T12:00:00Z\"/>"));
+}
+

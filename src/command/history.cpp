@@ -15,6 +15,7 @@
 #include <memory>
 #include <array>
 #include <algorithm>
+#include <charconv>
 #include <ranges>
 #include <span>
 #include <expected>

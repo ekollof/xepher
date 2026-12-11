@@ -686,6 +686,13 @@ Sends an emoji reaction to the last received message in the current buffer.
 
 ---
 
+### Forwarding — `/forward` (XEP-0297)
+
+`/forward` opens a picker of the last 20 messages in the current PM/MUC
+buffer; `/forward <n>` forwards the n-th newest immediately. The message
+is wrapped in `<forwarded xmlns='urn:xmpp:forward:0'>` reconstructed from
+the buffer line (sender, body, delay timestamp, ids).
+
 ### Message Replies — `/reply` and `/reply-to` (XEP-0461)
 
 Sends a reply with a message reference so supporting clients can display a
