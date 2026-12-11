@@ -180,7 +180,7 @@
         <xmpp:version>1.2.2</xmpp:version>
         <xmpp:note
                     xml:lang='en'
-                >User Mood - publish and subscribe to mood updates via PEP</xmpp:note>
+                >User Mood - /mood publishes via PEP; incoming mood events render in the account buffer (empty element = cleared)</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
@@ -191,7 +191,7 @@
         <xmpp:version>1.3</xmpp:version>
         <xmpp:note
                     xml:lang='en'
-                >User Activity - publish and subscribe to activity updates via PEP</xmpp:note>
+                >User Activity - /activity publishes via PEP; incoming activity events render in the account buffer (empty element = cleared)</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 

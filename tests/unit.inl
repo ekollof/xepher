@@ -51,6 +51,7 @@
 #include "xmpp/message_sticker_emoji.hh"
 #include "xmpp/sticker_pack.hh"
 #include "xmpp/geoloc.hh"
+#include "xmpp/mood_activity.hh"
 #include "xmpp/message_bob.hh"
 #include "xmpp/message_mentions.hh"
 #include "xmpp/message_moved.hh"
@@ -78,7 +79,6 @@
 #include <fmt/chrono.h>
 // ── libstrophe ────────────────────────────────────────────────────────────────
 #include <strophe.h>
-
 // ─────────────────────────────────────────────────────────────────────────────
 // Shared libstrophe fixture
 // ─────────────────────────────────────────────────────────────────────────────
@@ -5115,5 +5115,64 @@ TEST_CASE("XEP-0080 geoloc parse and summary")
     REQUIRE(other != nullptr);
     CHECK(!xmpp::parse_geoloc(xmpp::StanzaView(other)).has_value());
     xmpp_stanza_release(other);
+}
+
+TEST_CASE("XEP-0107/XEP-0108 mood and activity parse")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    xmpp_stanza_t *mood_el = xmpp_stanza_new_from_string(
+        env.ctx,
+        "<mood xmlns='http://jabber.org/protocol/mood'>"
+        "<annoyed/><text>curse my nurse!</text></mood>");
+    REQUIRE(mood_el != nullptr);
+    auto mood = xmpp::parse_mood(xmpp::StanzaView(mood_el));
+    xmpp_stanza_release(mood_el);
+    REQUIRE(mood.has_value());
+    CHECK(!mood->empty());
+    CHECK(xmpp::format_mood_summary(*mood) == "annoyed — curse my nurse!");
+
+    xmpp_stanza_t *act_el = xmpp_stanza_new_from_string(
+        env.ctx,
+        "<activity xmlns='http://jabber.org/protocol/activity'>"
+        "<relaxing><partying/></relaxing>"
+        "<text>My nurse's birthday!</text></activity>");
+    REQUIRE(act_el != nullptr);
+    auto act = xmpp::parse_activity(xmpp::StanzaView(act_el));
+    xmpp_stanza_release(act_el);
+    REQUIRE(act.has_value());
+    CHECK(!act->empty());
+    CHECK(act->category == "relaxing");
+    CHECK(act->specific == "partying");
+    CHECK(xmpp::format_activity_summary(*act) ==
+          "relaxing/partying — My nurse's birthday!");
+
+    // Empty elements = cleared.
+    xmpp_stanza_t *empty_mood = xmpp_stanza_new_from_string(
+        env.ctx, "<mood xmlns='http://jabber.org/protocol/mood'/>");
+    REQUIRE(empty_mood != nullptr);
+    auto cleared_mood = xmpp::parse_mood(xmpp::StanzaView(empty_mood));
+    xmpp_stanza_release(empty_mood);
+    REQUIRE(cleared_mood.has_value());
+    CHECK(cleared_mood->empty());
+    CHECK(xmpp::format_mood_summary(*cleared_mood).empty());
+
+    xmpp_stanza_t *empty_act = xmpp_stanza_new_from_string(
+        env.ctx, "<activity xmlns='http://jabber.org/protocol/activity'/>");
+    REQUIRE(empty_act != nullptr);
+    auto cleared_act = xmpp::parse_activity(xmpp::StanzaView(empty_act));
+    xmpp_stanza_release(empty_act);
+    REQUIRE(cleared_act.has_value());
+    CHECK(cleared_act->empty());
+    CHECK(xmpp::format_activity_summary(*cleared_act).empty());
+
+    // Wrong element does not parse as the other type.
+    xmpp_stanza_t *geo = xmpp_stanza_new_from_string(
+        env.ctx, "<geoloc xmlns='http://jabber.org/protocol/geoloc'/>");
+    REQUIRE(geo != nullptr);
+    CHECK(!xmpp::parse_mood(xmpp::StanzaView(geo)).has_value());
+    CHECK(!xmpp::parse_activity(xmpp::StanzaView(geo)).has_value());
+    xmpp_stanza_release(geo);
 }
 

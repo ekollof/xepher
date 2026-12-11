@@ -176,6 +176,48 @@ void weechat::connection::handle_pubsub_pep_event(xmpp_stanza_t *stanza, std::st
             }
         }
 
+        // XEP-0107/XEP-0108: mood/activity — render updates (and clears)
+        // in the account buffer; own events are skipped.
+        if (!items_node.empty()
+            && (weechat_strcasecmp(items_node.c_str(), "http://jabber.org/protocol/mood") == 0
+                || weechat_strcasecmp(items_node.c_str(), "http://jabber.org/protocol/activity") == 0))
+        {
+            const char *from_jid = from ? from : own_jid;
+            const std::string from_bare = ::jid(nullptr, from_jid).bare;
+            const std::string own_bare = ::jid(nullptr, own_jid).bare;
+            if (weechat_strcasecmp(from_bare.c_str(), own_bare.c_str()) != 0)
+            {
+                const ::xmpp::StanzaView item = items.child("item");
+                auto ui = weechat::UiPort::for_buffer(account.buffer);
+                if (weechat_strcasecmp(items_node.c_str(), "http://jabber.org/protocol/mood") == 0)
+                {
+                    auto mood = item.valid()
+                        ? ::xmpp::parse_mood(item.child("mood"))
+                        : std::nullopt;
+                    if (mood && !mood->empty())
+                        ui->printf_network(fmt::format(
+                            "{} mood: {}",
+                            from_bare, ::xmpp::format_mood_summary(*mood)));
+                    else
+                        ui->printf_network(fmt::format(
+                            "{} cleared their mood", from_bare));
+                }
+                else
+                {
+                    auto activity = item.valid()
+                        ? ::xmpp::parse_activity(item.child("activity"))
+                        : std::nullopt;
+                    if (activity && !activity->empty())
+                        ui->printf_network(fmt::format(
+                            "{} activity: {}",
+                            from_bare, ::xmpp::format_activity_summary(*activity)));
+                    else
+                        ui->printf_network(fmt::format(
+                            "{} cleared their activity", from_bare));
+                }
+            }
+        }
+
         // XEP-0402: PEP Native Bookmarks — incremental push notification.
         // The server sends individual <item> or <retract> events; this is
         // NOT a full dump, so we MUST NOT clear the bookmarks map here.

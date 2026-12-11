@@ -1488,10 +1488,10 @@ switch). Use `/enter` or `/join` manually to join and switch to the room buffer.
 | Command | Description |
 |---------|-------------|
 | `/ping [jid]` | Send XMPP ping (XEP-0199) |
-| `/mood [mood [text]]` | Publish mood via PEP (XEP-0107) |
+| `/mood [mood [text]]` | Publish mood via PEP (XEP-0107); contacts' mood events render in the account buffer |
 | `/geoloc <lat,lon> [description...]` | Publish your location via PEP (XEP-0080; includes timestamp). Contacts' geoloc PEP events render as a one-line summary in the account buffer |
 | `/geoloc off` | Stop publishing location (empty `<geoloc/>`) |
-| `/activity [category[/specific] [text]]` | Publish activity via PEP (XEP-0108) |
+| `/activity [category[/specific] [text]]` | Publish activity via PEP (XEP-0108); contacts' activity events render in the account buffer |
 | `/xml <stanza>` | Send raw XML (advanced/debug) |
 | `/xmpp` | Show plugin version |
 | `/trap` | Trigger debug breakpoint (developers only) |
