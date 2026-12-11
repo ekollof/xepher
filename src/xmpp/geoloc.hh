@@ -21,13 +21,23 @@ namespace xmpp {
         std::string country;
         std::string countrycode;
         std::string postalcode;
+        std::string venue;
+        std::string building;
+        std::string floor;
+        std::string room;
+        std::string street;
+        std::string name;
+        std::string accuracy;
         std::string text;
         std::string timestamp;
 
         [[nodiscard]] bool empty() const
         {
             return lat.empty() && lon.empty() && locality.empty()
-                && region.empty() && country.empty() && text.empty();
+                && region.empty() && country.empty() && countrycode.empty()
+                && postalcode.empty() && venue.empty() && building.empty()
+                && floor.empty() && room.empty() && street.empty()
+                && name.empty() && accuracy.empty() && text.empty();
         }
     };
 

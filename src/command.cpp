@@ -417,9 +417,10 @@ void command__init()
     hook = weechat_hook_command(
         "geoloc",
         N_("publish your location via PEP (XEP-0080)"),
-        N_("<lat,lon> [--locality X] [--region Y] [--country Z] [--countrycode CC] [--postalcode PC] [description...] | off"),
+        N_("<lat,lon> [--locality X] [--region Y] [--country Z] [--countrycode CC] [--postalcode PC] [--venue V] [--building B] [--floor F] [--room R] [--street S] [--name N] [--accuracy M] [description...] | off"),
         N_("  lat,lon: coordinates in decimal degrees (lat in [-90,90], lon in [-180,180])\n"
-           "  --locality/--region/--country/--countrycode/--postalcode: optional civil-location fields\n"
+           "  --locality/--region/--country/--countrycode/--postalcode: civil-location fields\n"
+           "  --venue/--building/--floor/--room/--street/--name: venue fields; --accuracy: metres (>=0)\n"
            "  description: optional human-readable <text> (rest of the line)\n"
            "  off: stop publishing (empty <geoloc/>)\n\n"
            "Publishes to your own PEP geoloc node with a <timestamp>; contacts\n"

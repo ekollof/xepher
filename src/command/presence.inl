@@ -280,7 +280,8 @@ int command__mood(const void *pointer, void *data,
 
 // XEP-0080 §4: publish own location to the PEP geoloc node.
 //   /geoloc <lat,lon> [--locality X] [--region Y] [--country Z]
-//                     [--countrycode CC] [--postalcode PC] [description...]
+//                     [--countrycode CC] [--postalcode PC] [--venue V] [--building B]
+//                     [--floor F] [--room R] [--street S] [--name N] [--accuracy M] [description...]
 //   /geoloc off                          publish empty <geoloc/> (stop)
 int command__geoloc(const void *pointer, void *data,
                     struct t_gui_buffer *buffer, int argc,
@@ -311,7 +312,8 @@ int command__geoloc(const void *pointer, void *data,
         ui->printf_error(fmt::format(
             "{}: usage: /geoloc <lat,lon> [--locality X] [--region Y] "
             "[--country Z] [--countrycode CC] [--postalcode PC] "
-            "[description...] | /geoloc off",
+            "[--venue V] [--building B] [--floor F] [--room R] [--street S] "
+            "[--name N] [--accuracy M] [description...] | /geoloc off",
             WEECHAT_XMPP_PLUGIN_NAME));
         return WEECHAT_RC_OK;
     }
@@ -348,11 +350,13 @@ int command__geoloc(const void *pointer, void *data,
             return WEECHAT_RC_OK;
         }
 
-        // Optional civil-location flags before the free-text description:
-        //   --locality X --region Y --country Z --countrycode CC
-        //   --postalcode PC [--] [description...]
+        // Optional civil/venue flags before the free-text description:
+        //   --locality X --region Y --country Z --countrycode CC --postalcode PC
+        //   --venue V --building B --floor F --room R --street S --name N
+        //   --accuracy M [--] [description...]
         // Both "--flag value" and "--flag=value" forms are accepted.
         std::string locality, region, country, countrycode, postalcode;
+        std::string venue, building, floor, room, street, name, accuracy;
         int idx = 2;
         auto flag_value = [&](std::string_view flag) -> std::optional<std::string> {
             if (idx >= argc)
@@ -391,20 +395,36 @@ int command__geoloc(const void *pointer, void *data,
             return tok == flag || tok.starts_with(fmt::format("{}=", flag));
         };
         bool missing_value = false;
-        for (auto [flag, out] : std::array<std::pair<std::string_view, std::string *>, 5>{
+        for (auto [flag, out] : std::array<std::pair<std::string_view, std::string *>, 12>{
                  {{"--locality", &locality}, {"--region", &region},
                   {"--country", &country}, {"--countrycode", &countrycode},
-                  {"--postalcode", &postalcode}}})
+                  {"--postalcode", &postalcode}, {"--venue", &venue},
+                  {"--building", &building}, {"--floor", &floor},
+                  {"--room", &room}, {"--street", &street},
+                  {"--name", &name}, {"--accuracy", &accuracy}}})
         {
             if (flag_present(flag) && !take_flag(flag, *out))
                 missing_value = true;
+        }
+        if (!accuracy.empty())
+        {
+            auto acc = parse_double(accuracy);
+            if (!acc || *acc < 0.0)
+            {
+                ui->printf_error(fmt::format(
+                    "{}: /geoloc: invalid --accuracy '{}' (expected a "
+                    "non-negative number, metres)",
+                    WEECHAT_XMPP_PLUGIN_NAME, accuracy));
+                return WEECHAT_RC_OK;
+            }
         }
         if (missing_value)
         {
             ui->printf_error(fmt::format(
                 "{}: usage: /geoloc <lat,lon> [--locality X] [--region Y] "
                 "[--country Z] [--countrycode CC] [--postalcode PC] "
-                "[description...] | /geoloc off",
+                "[--venue V] [--building B] [--floor F] [--room R] [--street S] "
+                "[--name N] [--accuracy M] [description...] | /geoloc off",
                 WEECHAT_XMPP_PLUGIN_NAME));
             return WEECHAT_RC_OK;
         }
@@ -420,6 +440,13 @@ int command__geoloc(const void *pointer, void *data,
         if (!country.empty()) payload.country(country);
         if (!countrycode.empty()) payload.countrycode(countrycode);
         if (!postalcode.empty()) payload.postalcode(postalcode);
+        if (!venue.empty()) payload.venue(venue);
+        if (!building.empty()) payload.building(building);
+        if (!floor.empty()) payload.floor(floor);
+        if (!room.empty()) payload.room(room);
+        if (!street.empty()) payload.street(street);
+        if (!name.empty()) payload.name(name);
+        if (!accuracy.empty()) payload.accuracy(accuracy);
         if (idx < argc)
             payload.text(std::string_view(argv_eol[idx]));
         payload.timestamp(ts);

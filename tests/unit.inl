@@ -5467,3 +5467,31 @@ TEST_CASE("XEP-0472 gallery enclosure link builder")
         "title=\"romeo.jpg\" rel=\"enclosure\" type=\"image/jpeg\"/>"));
 }
 
+TEST_CASE("XEP-0080 venue fields build and parse")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    stanza::xep0080::geoloc payload;
+    payload.lat("48.17").lon("-3.36")
+        .venue("Office").building("Tower A").floor("3").room("12")
+        .street("Rue de la Paix").name("Desk").accuracy("25");
+
+    auto built = payload.build(env.ctx);
+    const std::string xml = stanza_to_xml(env.ctx, built.get());
+    CHECK(xml.contains("<venue>Office</venue>"));
+    CHECK(xml.contains("<building>Tower A</building>"));
+    CHECK(xml.contains("<floor>3</floor>"));
+    CHECK(xml.contains("<room>12</room>"));
+    CHECK(xml.contains("<street>Rue de la Paix</street>"));
+    CHECK(xml.contains("<name>Desk</name>"));
+    CHECK(xml.contains("<accuracy>25</accuracy>"));
+
+    auto loc = xmpp::parse_geoloc(xmpp::StanzaView(built.get()));
+    REQUIRE(loc.has_value());
+    CHECK(!loc->empty());
+    CHECK(loc->venue == "Office");
+    CHECK(loc->street == "Rue de la Paix");
+    CHECK(loc->accuracy == "25");
+}
+
