@@ -86,6 +86,7 @@ struct pending_feed_post
 
     // Post metadata
     std::string title;              // may be empty
+    bool        gallery            = false; // XEP-0472 §5.3: enclosure links + gallery type
     // Optional XEP-0472 §4.6.3 geotag (XEP-0080 <geoloc>); lat/lon empty = none
     std::string geoloc_lat;
     std::string geoloc_lon;

@@ -1097,6 +1097,7 @@ void command__init()
              "  /feed post Hello world                         (publish from a feed buffer)\n"
              "  /feed post -- hello@world.example great post   (force short form)\n"
              "  /feed post news.movim.eu myblog --open Hello   (publish to a public node)\n"
+             "  /feed post --gallery {{ embed \"pic.png\" }}   (gallery item, §5.3; needs an embed)\n"
              "  /feed post --title My Headline -- Body text    (post with Atom <title>)\n"
              "  /feed post --edit                              (open $EDITOR, requires feed-compose.py)\n"
              "  /feed reply news.movim.eu myblog abc123 Nice!  (reply to item abc123)\n"

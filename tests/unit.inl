@@ -5446,3 +5446,24 @@ TEST_CASE("XEP-0158 registration captcha BoB materialization")
     CHECK(user->values.front() == "alice");
 }
 
+TEST_CASE("XEP-0472 gallery enclosure link builder")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    stanza::xep0277::entry entry;
+    entry.title_text("Romeo Portrait")
+        .atom_id("tag:capulet.lit,2026-06-08;posts/xyz")
+        .published("2026-06-08T12:00:00Z")
+        .updated("2026-06-08T12:00:00Z")
+        .author("romeo@montague.lit", "xmpp:romeo@montague.lit")
+        .link("enclosure", "https://capulet.lit/upload/romeo.jpg",
+              "romeo.jpg", std::nullopt, "image/jpeg");
+
+    const std::string xml =
+        stanza_to_xml(env.ctx, entry.build(env.ctx).get());
+    CHECK(xml.contains(
+        "<link href=\"https://capulet.lit/upload/romeo.jpg\" "
+        "title=\"romeo.jpg\" rel=\"enclosure\" type=\"image/jpeg\"/>"));
+}
+

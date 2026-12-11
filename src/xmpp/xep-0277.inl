@@ -123,20 +123,23 @@ namespace stanza {
 
             entry& link(std::string_view rel, std::string_view href,
                         std::optional<std::string_view> title = std::nullopt,
-                        std::optional<std::string_view> ref = std::nullopt) {
+                        std::optional<std::string_view> ref = std::nullopt,
+                        std::optional<std::string_view> type = std::nullopt) {
                 struct link_el : virtual public spec {
                     link_el(std::string_view r, std::string_view h,
                             std::optional<std::string_view> t,
-                            std::optional<std::string_view> rf)
+                            std::optional<std::string_view> rf,
+                            std::optional<std::string_view> ty)
                         : spec("link")
                     {
                         attr("rel", r);
                         attr("href", h);
+                        if (ty) attr("type", *ty);
                         if (t) attr("title", *t);
                         if (rf) attr("ref", *rf);
                     }
                 };
-                child(link_el{rel, href, title, ref});
+                child(link_el{rel, href, title, ref, type});
                 return *this;
             }
 

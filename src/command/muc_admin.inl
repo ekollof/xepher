@@ -1783,6 +1783,7 @@ int command__feed(const void *pointer, void *data,
         // Long  form: /feed reply svc node <item-id|#N> <text>
         // Optional flag: --open  (sets pubsub#access_model=open)
         bool access_open = false;
+        bool gallery = false; // XEP-0472 §5.3 gallery profile (--gallery, posts only)
         std::string reply_to_id;
         // For replies: the actual publish target (comments node, not the blog node)
         std::string reply_target_service;
@@ -1911,25 +1912,35 @@ int command__feed(const void *pointer, void *data,
                     // "/feed post -- <body>" — '--' is consumed, rest is body
                     body_raw = argc > 3 ? argv_eol[3] : nullptr;
                 }
-                else if (argc > 2 && std::string_view(argv[2]) == "--open")
-                {
-                    // Short form: argv[2] is either --open or the body text
-                    access_open = true;
-                    body_raw    = argv_eol[3];
-                }
                 else
-                    body_raw = argv_eol[2];
+                {
+                    // Consume --open/--gallery flag tokens before the body.
+                    int base = 2;
+                    while (argc > base)
+                    {
+                        const std::string_view tok(argv[base]);
+                        if (tok == "--open") { access_open = true; ++base; }
+                        else if (tok == "--gallery") { gallery = true; ++base; }
+                        else break;
+                    }
+                    body_raw = argc > base ? argv_eol[base] : nullptr;
+                }
             }
             else
             {
-                // Long form: argv[2]=service, argv[3]=node, argv[4]=text (or --open)
-                if (argc > 4 && std::string_view(argv[4]) == "--open")
+                // Long form: argv[2]=service, argv[3]=node, then optional
+                // --open/--gallery flag tokens, then the body text.
                 {
-                    access_open = true;
-                    body_raw    = argv_eol[5];
+                    int base = 4;
+                    while (argc > base)
+                    {
+                        const std::string_view tok(argv[base]);
+                        if (tok == "--open") { access_open = true; ++base; }
+                        else if (tok == "--gallery") { gallery = true; ++base; }
+                        else break;
+                    }
+                    body_raw = argc > base ? argv_eol[base] : nullptr;
                 }
-                else
-                    body_raw = argv_eol[4];
             }
 
             // When posting from a comments buffer, treat it as a reply to the
@@ -2047,6 +2058,13 @@ int command__feed(const void *pointer, void *data,
              return WEECHAT_RC_OK;
          }
 
+         // XEP-0472 §5.3: gallery items MUST have at least one enclosure.
+         if (gallery && embed_tags.empty())
+         {
+        ui->printf_error(fmt::format("{}: --gallery requires at least one embed ({{{{ embed \"file\" }}}})", WEECHAT_XMPP_PLUGIN_NAME));
+             return WEECHAT_RC_OK;
+         }
+
           // post_title is only set when the user explicitly provided --title (or
           // YAML frontmatter via feed_compose.py).  We intentionally do NOT fall
           // back to the first line of the body here: Movim and other microblog
@@ -2081,6 +2099,7 @@ int command__feed(const void *pointer, void *data,
         pfp.reply_target_service = reply_target_service;
         pfp.reply_target_node  = reply_target_node;
         pfp.title              = post_title;
+        pfp.gallery            = gallery;
         pfp.geoloc_lat         = geoloc_lat;
         pfp.geoloc_lon         = geoloc_lon;
         pfp.geoloc_text        = geoloc_text;

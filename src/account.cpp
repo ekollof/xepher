@@ -1303,6 +1303,11 @@ void weechat::account::build_and_publish_post(const xepher::pending_feed_post &p
             .disposition(emb.disposition())
             .file(file_spec)
             .sources(sources_spec));
+
+        // XEP-0472 §5.3 gallery: each picture also gets an enclosure link.
+        if (post.gallery)
+            entry_spec.link("enclosure", emb.get_url, emb.filename,
+                            std::nullopt, emb.mime);
     }
 
     // <thr:in-reply-to> for replies
@@ -1330,8 +1335,9 @@ void weechat::account::build_and_publish_post(const xepher::pending_feed_post &p
     const std::string target_node    = (!reply_target_node.empty())
         ? reply_target_node    : pub_node;
 
-    // <link rel='replies'>
-    if (reply_to_id.empty() && !is_comments_node)
+    // <link rel='replies'> (microblog profile; gallery items have no
+    // comments node, §5.3)
+    if (reply_to_id.empty() && !is_comments_node && !post.gallery)
     {
         const std::string comments_node_name =
             fmt::format("urn:xmpp:microblog:0:comments/{}", item_uuid);
@@ -1355,7 +1361,9 @@ void weechat::account::build_and_publish_post(const xepher::pending_feed_post &p
                         "http://jabber.org/protocol/pubsub#publish-options")
             .add_text("pubsub#access_model", "open")
             // XEP-0472 §5.1.1 Base profile MUST requirements for social feed nodes
-            .add_text("pubsub#type",          "urn:xmpp:microblog:0")
+            .add_text("pubsub#type",          post.gallery
+                        ? "urn:xmpp:pubsub-social-feed:gallery:1"
+                        : "urn:xmpp:microblog:0")
             .add_text("pubsub#persist_items", "true")
             .add_text("pubsub#max_items",     "max")
             .add_text("pubsub#notify_retract","true");
