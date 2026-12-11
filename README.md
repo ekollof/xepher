@@ -1102,6 +1102,7 @@ in command history; the editor itself excludes its input from history.
 | `/notify [<jid>] [always\|on-mention\|never]` | Get or set per-chat notification preference (XEP-0492) |
 | `/invite [--mediated] <jid> [reason]` | Invite a user to the current MUC (XEP-0249 direct by default; `--mediated` for XEP-0045 §7.8.2) |
 | `/decline [room inviter [reason]]` | Decline a pending mediated MUC invitation (XEP-0045 §7.8.2; account buffer) |
+| `/convert <room@service> [extra-jid...]` | Convert a 1-1 chat into a MUC room (XEP-0045 §7.11; joins/creates room, sends `<continue/>` mediated invites; history not copied) |
 | `/selfping` | Verify MUC membership (XEP-0410; also runs automatically every 15 min) |
 | `/edit` | Picker: choose a sent message to correct (XEP-0308) |
 | `/edit-to <id> <text>` | Correct a specific message by ID — used by the `/edit` picker |
@@ -1141,6 +1142,7 @@ only after the server acknowledges publication.
 | `/mucregister [nick]` | Open the room registration editor, optionally prefilling the nickname (WeeChat 4.3+); `:submit` applies |
 | `/invite [--mediated] <jid> [reason]` | Invite a user (direct XEP-0249 by default; `--mediated` for XEP-0045 §7.8.2) |
 | `/decline [room inviter [reason]]` | Decline a pending mediated MUC invitation (XEP-0045 §7.8.2) |
+| `/convert <room@service> [extra-jid...]` | Convert a 1-1 chat into a MUC room (XEP-0045 §7.11; joins/creates room, sends `<continue/>` mediated invites; history not copied) |
 | `/topic [text]` | Set or clear the room topic |
 | `/nick [newnick]` | Change your nickname in the current MUC |
 | `/names` | List all known occupants in the current MUC with IRC-style role/affiliation prefixes (same symbols as the nicklist; sorted by rank then nick) |
@@ -1711,7 +1713,7 @@ Legend: ✅ complete or production-usable · ⚡ experimental / partial · ⏳ p
 ### Core IM (CCS2022 baseline)
 
 - ✅ XEP-0030: Service Discovery — `/disco summary` prints a cached capability matrix (domain features, components, upload/pubsub/MUC detection); auto-printed to the account log after connect
-- ✅ XEP-0045: Multi-User Chat — `/create`, IRC-style admin (`/kick`, `/ban`, `/voice`, `/devoice`, `/op`, `/deop`), owner config (`/roomconfig` full interactive form, `/setmodes`, `/affiliation`, `/destroy`), registration (`/mucregister`), direct and mediated invites (`/invite`, `/decline`)
+- ✅ XEP-0045: Multi-User Chat — `/create`, IRC-style admin (`/kick`, `/ban`, `/voice`, `/devoice`, `/op`, `/deop`), owner config (`/roomconfig` full interactive form, `/setmodes`, `/affiliation`, `/destroy`), registration (`/mucregister`), direct and mediated invites (`/invite`, `/decline`), 1-1 → MUC conversion (`/convert`, §7.11)
 - ✅ XEP-0054: vcard-temp (retrieval via `/whois`, publishing via `/setvcard`)
 - ✅ XEP-0077: In-Band Registration (`/account register` with interactive data forms and verified TLS, `unregister`, `password`; CAPTCHA/media challenges unsupported)
 - ✅ XEP-0115: Entity Capabilities (persistent caching)

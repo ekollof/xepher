@@ -197,6 +197,19 @@ void command__init()
         weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /invite");
 
     hook = weechat_hook_command(
+        "convert",
+        N_("convert a 1-1 chat into a multi-user conference (XEP-0045 §7.11)"),
+        N_("<room@service> [extra-jid...]"),
+        N_("Creates/joins the room and sends mediated invitations with <continue/>\n"
+           "to the PM peer (and any extra JIDs). History is not copied.\n\n"
+           "Example:\n"
+           "  /convert coven@chat.shakespeare.lit\n"
+           "  /convert coven@chat.shakespeare.lit third@shakespeare.lit"),
+        nullptr, &command__convert, nullptr, nullptr);
+    if (!hook)
+        weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /convert");
+
+    hook = weechat_hook_command(
         "decline",
         N_("decline a mediated MUC invitation (XEP-0045 §7.8.2)"),
         N_("[<room> <inviter> [<reason>]]"),

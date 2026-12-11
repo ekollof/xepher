@@ -27,6 +27,7 @@
 #include "xmpp/node.hh"
 #include "xmpp/xep-0054.inl"
 #include "xmpp/xep-0292.inl"
+#include "xmpp/muc_join.hh"
 #include "account.hh"
 #include "user.hh"
 #include "avatar.hh"

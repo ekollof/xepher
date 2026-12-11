@@ -172,6 +172,104 @@ int command__invite(const void *pointer, void *data,
     return WEECHAT_RC_OK;
 }
 
+// XEP-0045 §7.11: convert a 1-1 chat into a multi-user conference.
+// Joins (creating if needed) the target room and sends mediated
+// invitations with <continue/> to the PM peer and any extra JIDs.
+// Chat history is intentionally not copied (discretionary per spec;
+// copying could leak content to the new room audience).
+int command__convert(const void *pointer, void *data,
+                     struct t_gui_buffer *buffer, int argc,
+                     char **argv, char **argv_eol)
+{
+    weechat::account *ptr_account = nullptr;
+    weechat::channel *ptr_channel = nullptr;
+
+    (void) pointer;
+    (void) data;
+    (void) argv_eol;
+
+    buffer__get_account_and_channel(buffer, &ptr_account, &ptr_channel);
+
+    if (!ptr_account)
+        return WEECHAT_RC_ERROR;
+
+    auto ui = weechat::UiPort::for_buffer(buffer);
+
+    if (!ptr_channel || ptr_channel->type != weechat::channel::chat_type::PM)
+    {
+        ui->printf_error(fmt::format(
+            "{}: \"convert\" command can only be executed in a PM buffer",
+            WEECHAT_XMPP_PLUGIN_NAME));
+        return WEECHAT_RC_OK;
+    }
+
+    if (!ptr_account->connected())
+    {
+        ui->printf_error(fmt::format(
+            "{}: you are not connected to server", WEECHAT_XMPP_PLUGIN_NAME));
+        return WEECHAT_RC_OK;
+    }
+
+    if (argc < 2)
+    {
+        ui->printf_error(fmt::format(
+            "{}: usage: /convert <room@service> [extra-jid...]",
+            WEECHAT_XMPP_PLUGIN_NAME));
+        return WEECHAT_RC_OK;
+    }
+
+    const std::string room_bare = ::jid(nullptr, std::string(argv[1])).bare;
+    if (room_bare.empty() || !room_bare.contains('@'))
+    {
+        ui->printf_error(fmt::format(
+            "{}: /convert: <room@service> must be a bare JID (room@service)",
+            WEECHAT_XMPP_PLUGIN_NAME));
+        return WEECHAT_RC_OK;
+    }
+
+    const std::string peer_bare = ::jid(nullptr, ptr_channel->id).bare;
+    const std::string pres_jid = ::xmpp::muc_presence_jid(
+        room_bare, {}, ptr_account->nickname(), ptr_account->jid());
+    auto *joined = ::xmpp::join_muc_room(*ptr_account, room_bare, pres_jid, {});
+    if (!joined)
+    {
+        ui->printf_error(fmt::format(
+            "{}: /convert: could not create/join {}",
+            WEECHAT_XMPP_PLUGIN_NAME, room_bare));
+        return WEECHAT_RC_OK;
+    }
+
+    auto send_continue_invite = [&](std::string_view invitee) {
+        auto inv_msg = stanza::message()
+            .type("groupchat")
+            .to(room_bare);
+        inv_msg.from(ptr_account->jid());
+        inv_msg.id(stanza::uuid(ptr_account->context));
+        inv_msg.mediated_invite_continue(invitee);
+        ptr_account->connection.send(inv_msg.build(ptr_account->context).get());
+    };
+    if (!peer_bare.empty())
+        send_continue_invite(peer_bare);
+    for (int i = 2; i < argc; ++i)
+    {
+        const std::string extra_bare = ::jid(nullptr, std::string(argv[i])).bare;
+        if (!extra_bare.empty())
+            send_continue_invite(extra_bare);
+    }
+
+    ui->printf_network(fmt::format(
+        "Converting chat with {} to {} (history is not copied)",
+        peer_bare, room_bare));
+
+    if (joined->buffer)
+    {
+        const int num = weechat::BufferPort::default_port_ref()
+            .get_integer(joined->buffer, "number");
+        weechat_command(ptr_account->buffer, fmt::format("/buffer {}", num).c_str());
+    }
+    return WEECHAT_RC_OK;
+}
+
 int command__decline(const void *pointer, void *data,
                      struct t_gui_buffer *buffer, int argc,
                      char **argv, char **argv_eol)

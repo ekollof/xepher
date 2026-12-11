@@ -393,6 +393,16 @@ namespace stanza {
             child(ux);
             return *this;
         }
+        // XEP-0045 §7.11: mediated invitation continuing a 1-1 chat.
+        message& mediated_invite_continue(std::string_view to_jid,
+                                          std::string_view thread = {}) {
+            xep0045::muc_user_x ux;
+            xep0045::invite_to inv(to_jid);
+            inv.continue_thread(thread);
+            ux.invite(inv);
+            child(ux);
+            return *this;
+        }
         message& mediated_decline(std::string_view to_jid, std::string_view decline_reason = {}) {
             xep0045::muc_user_x ux;
             xep0045::decline_to dec(to_jid);

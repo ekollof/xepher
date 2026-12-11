@@ -415,6 +415,17 @@ namespace stanza {
                 child(re);
                 return *this;
             }
+            // XEP-0045 §7.11: mark continuation of a 1-1 conversation.
+            invite_to& continue_thread(std::string_view thread = {}) {
+                struct c_el : virtual public spec {
+                    c_el(std::string_view t) : spec("continue") {
+                        xmlns<urn::xmpp::convert::_0>();
+                        if (!t.empty()) attr("thread", t);
+                    }
+                } ce(thread);
+                child(ce);
+                return *this;
+            }
         };
 
         // <decline to='user@host'><reason>…</reason></decline> (XEP-0045 §7.8.2)
@@ -472,6 +483,17 @@ namespace stanza {
                 xep0045::invite_to inv(to_jid);
                 if (!invite_reason.empty())
                     inv.reason(invite_reason);
+                ux.invite(inv);
+                child(ux);
+                return *this;
+            }
+
+            // XEP-0045 §7.11: mediated invitation continuing a 1-1 chat.
+            message& mediated_invite_continue(std::string_view to_jid,
+                                              std::string_view thread = {}) {
+                xep0045::muc_user_x ux;
+                xep0045::invite_to inv(to_jid);
+                inv.continue_thread(thread);
                 ux.invite(inv);
                 child(ux);
                 return *this;

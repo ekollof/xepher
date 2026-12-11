@@ -4555,6 +4555,29 @@ TEST_CASE("moved statement and gone parsers cross-check")
     CHECK(pres_xml.contains("<old-jid>old@example.net</old-jid>"));
 }
 
+TEST_CASE("mediated continue invite builder")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    auto msg = stanza::message()
+        .type("groupchat")
+        .to("coven@chat.shakespeare.lit");
+    msg.from("romeo@example.net/pda");
+    msg.id("inv1");
+    msg.mediated_invite_continue("juliet@example.net", "thread-42");
+    const std::string xml = stanza_to_xml(env.ctx, msg.build(env.ctx).get());
+    CHECK(xml.contains("<invite to=\"juliet@example.net\">"));
+    CHECK(xml.contains("<continue xmlns=\"urn:xmpp:convert:0\" thread=\"thread-42\"/>"));
+
+    auto no_thread = stanza::message()
+        .to("coven@chat.shakespeare.lit")
+        .mediated_invite_continue("juliet@example.net");
+    const std::string xml2 =
+        stanza_to_xml(env.ctx, no_thread.build(env.ctx).get());
+    CHECK(xml2.contains("<continue xmlns=\"urn:xmpp:convert:0\"/>"));
+}
+
 TEST_CASE("vcard4 fields parse and build round-trip")
 {
     unit_strophe_env env;
