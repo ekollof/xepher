@@ -380,16 +380,17 @@ namespace stanza {
         //     the password is wrong or missing.
         // </x>
         struct join_x : virtual public spec {
-            join_x() : spec("x") {
+            // maxstanzas defaults to 0 (MAM catch-up is the sole history
+            // source, avoiding duplicates); callers raise it when the room
+            // service is known to lack MAM (§7.2.14 fallback).
+            explicit join_x(int maxstanzas = 0) : spec("x") {
                 xmlns<jabber_org::protocol::muc>();
-                // XEP-0045 §7.1.6: request no server history so MAM catch-up is the
-                // sole source of history, avoiding duplicates.
                 struct history_elem : virtual public spec {
-                    history_elem() : spec("history") {
-                        attr("maxstanzas", "0");
+                    history_elem(int n) : spec("history") {
+                        attr("maxstanzas", std::to_string(n));
                     }
                 };
-                history_elem h;
+                history_elem h(maxstanzas);
                 child(h);
             }
             // XEP-0045 §7.1.4: optional room password for protected rooms.
@@ -464,6 +465,15 @@ namespace stanza {
             }
             presence& muc_join(std::string_view room_password) {
                 xep0045::join_x x;
+                if (!room_password.empty())
+                    x.password(room_password);
+                child(x);
+                return *this;
+            }
+            // With an explicit history preference (§7.2.14): maxstanzas
+            // other than the MAM-first default of 0.
+            presence& muc_join(std::string_view room_password, int history_maxstanzas) {
+                xep0045::join_x x(history_maxstanzas);
                 if (!room_password.empty())
                     x.password(room_password);
                 child(x);

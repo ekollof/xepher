@@ -5640,3 +5640,26 @@ TEST_CASE("XEP-0297 forwarded message builder")
         "<delay xmlns=\"urn:xmpp:delay\" stamp=\"2026-12-11T12:00:00Z\"/>"));
 }
 
+TEST_CASE("XEP-0045 join presence history preference")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    // Default: maxstanzas=0 (MAM catch-up is the sole history source).
+    auto def = stanza::presence().to("coven@chat.shakespeare.lit/hag66")
+        .from("hag66@shakespeare.lit/pda");
+    static_cast<stanza::xep0045::presence &>(def).muc_join("");
+    const std::string def_xml =
+        stanza_to_xml(env.ctx, def.build(env.ctx).get());
+    CHECK(def_xml.contains("<history maxstanzas=\"0\"/>"));
+
+    // Explicit fallback for services known to lack MAM.
+    auto fb = stanza::presence().to("coven@chat.shakespeare.lit/hag66")
+        .from("hag66@shakespeare.lit/pda");
+    static_cast<stanza::xep0045::presence &>(fb).muc_join("secret", 50);
+    const std::string fb_xml =
+        stanza_to_xml(env.ctx, fb.build(env.ctx).get());
+    CHECK(fb_xml.contains("<history maxstanzas=\"50\"/>"));
+    CHECK(fb_xml.contains("<password>secret</password>"));
+}
+

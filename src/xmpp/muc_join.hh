@@ -25,6 +25,14 @@ namespace xmpp {
     std::string_view account_nick,
     std::string_view account_jid);
 
+// XEP-0045 §7.2.14: history preference for join presence. Returns 50 when
+// cached disco positively knows the room's conference service lacks MAM
+// (so server history is the only source); 0 otherwise (unknown or MAM
+// advertised — MAM catch-up is the sole history source, no duplicates).
+[[nodiscard]] XMPP_TEST_EXPORT int
+muc_join_history_maxstanzas(const weechat::account &account,
+                            std::string_view room_bare);
+
 // XEP-0045 §7.1: send directed join presence to pres_jid (room@conf/nick).
 void send_muc_join_presence(weechat::account &account,
                             std::string_view pres_jid,

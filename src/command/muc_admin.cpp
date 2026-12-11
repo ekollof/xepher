@@ -30,6 +30,7 @@
 #include "xmpp/iq_pubsub_feed.hh"
 #include "xmpp/iq_adhoc.hh"
 #include "xmpp/message_pep_feed.hh"
+#include "xmpp/muc_join.hh"
 #include "xmpp/xep-0054.inl"
 #include "xmpp/xep-0292.inl"
 #include "account.hh"

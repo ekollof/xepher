@@ -33,12 +33,31 @@ std::string muc_presence_jid(const std::string_view room_bare,
     return fmt::format("{}@{}/{}", parsed.local, parsed.domain, effective_nick);
 }
 
+int muc_join_history_maxstanzas(const weechat::account &account,
+                                std::string_view room_bare)
+{
+    const std::string service = ::jid(nullptr, std::string(room_bare)).domain;
+    if (service.empty())
+        return 0;
+    const auto caps = account.gather_server_capabilities();
+    for (const auto &component : caps.components)
+    {
+        if (component.jid != service)
+            continue;
+        const bool has_mam = std::ranges::contains(component.features,
+                                                   "urn:xmpp:mam:2");
+        return has_mam ? 0 : 50;
+    }
+    return 0; // not discovered yet — assume MAM-first (no duplicates)
+}
+
 void send_muc_join_presence(weechat::account &account,
                             const std::string_view pres_jid,
                             const std::string_view room_password)
 {
     auto join_pres = stanza::presence().to(pres_jid).from(account.jid());
-    static_cast<stanza::xep0045::presence &>(join_pres).muc_join(room_password);
+    static_cast<stanza::xep0045::presence &>(join_pres).muc_join(
+        room_password, muc_join_history_maxstanzas(account, pres_jid));
     account.connection.send(join_pres.build(account.context).get());
 
     const ::jid parsed(nullptr, std::string(pres_jid));

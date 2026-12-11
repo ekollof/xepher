@@ -2717,7 +2717,8 @@ int command__create([[maybe_unused]] const void *pointer,
 
     // Reuse the same join presence as /enter, including password support.
     auto join_pres = stanza::presence().to(pres_jid).from(ptr_account->jid());
-    static_cast<stanza::xep0045::presence&>(join_pres).muc_join(room_password);
+    static_cast<stanza::xep0045::presence&>(join_pres).muc_join(
+        room_password, ::xmpp::muc_join_history_maxstanzas(*ptr_account, room_bare));
     ptr_account->connection.send(join_pres.build(ptr_account->context).get());
 
     if (reserved)
