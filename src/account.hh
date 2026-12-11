@@ -604,6 +604,10 @@ namespace weechat
         // acceptable because the nick virtually never changes between sessions.
         std::string last_published_nick_;
 
+        // Runtime broadcast presence <show> (empty = available); set by
+        // /presence and re-applied to the initial presence on reconnect.
+        std::string presence_show_;
+
         // MAM cache database
         lmdb::env mam_db_env = nullptr;
         struct mam_dbi {
@@ -896,6 +900,8 @@ namespace weechat
         void resource(std::string resource) { this->option_resource = resource; }
         std::string_view status() { return this->option_status.string(); }
         void status(std::string status) { this->option_status = status; }
+        std::string_view presence_show() const { return presence_show_; }
+        void presence_show(std::string show) { presence_show_ = std::move(show); }
         std::string_view pgp_path() { return this->option_pgp_path.string(); }
         void pgp_path(std::string pgp_path) { this->option_pgp_path = pgp_path; }
         std::string_view pgp_keyid() { return this->option_pgp_keyid.string(); }

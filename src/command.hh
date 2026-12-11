@@ -63,6 +63,7 @@ int command__omemo(COMMAND_ARGS);
 int command__open(COMMAND_ARGS);
 int command__pgp(COMMAND_ARGS);
 int command__ping(COMMAND_ARGS);
+int command__presence(COMMAND_ARGS);
 int command__plain(COMMAND_ARGS);
 int command__react(COMMAND_ARGS);
 int command__reply(COMMAND_ARGS);

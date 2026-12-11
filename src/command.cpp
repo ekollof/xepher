@@ -382,6 +382,23 @@ void command__init()
         weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /ping");
 
     hook = weechat_hook_command(
+        "presence",
+        N_("set your broadcast presence show/status (RFC 6121)"),
+        N_("[available|chat|away|xa|dnd] [status text...]"),
+        N_("  show: availability (omit for available; a non-show first word\n"
+           "        is taken as the status text)\n"
+           "  status text: optional <status> (persisted in the account option)\n\n"
+           "Broadcasts updated presence (caps hash preserved). Per-room\n"
+           "availability is /room-presence.\n"
+           "Examples:\n"
+           "  /presence away At lunch\n"
+           "  /presence dnd\n"
+           "  /presence"),
+        nullptr, &command__presence, nullptr, nullptr);
+    if (!hook)
+        weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /presence");
+
+    hook = weechat_hook_command(
         "mood",
         N_("set or clear your mood (XEP-0107)"),
         N_("[<mood> [text]]"),

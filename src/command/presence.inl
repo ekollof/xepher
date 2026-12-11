@@ -51,6 +51,86 @@ int command__ping(const void *pointer, void *data,
     return WEECHAT_RC_OK;
 }
 
+// Broadcast presence (RFC 6121): change your global <show>/<status>.
+//   /presence [available|chat|away|xa|dnd] [status text...]
+// A non-show first argument is treated as the status text (available).
+// The status text persists in the account option; <show> is runtime-only
+// and re-applied to the initial presence on reconnect.
+int command__presence(const void *pointer, void *data,
+                      struct t_gui_buffer *buffer, int argc,
+                      char **argv, char **argv_eol)
+{
+    weechat::account *ptr_account = nullptr;
+    weechat::channel *ptr_channel = nullptr;
+
+    (void) pointer;
+    (void) data;
+
+    buffer__get_account_and_channel(buffer, &ptr_account, &ptr_channel);
+
+    if (!ptr_account)
+        return WEECHAT_RC_ERROR;
+
+    auto ui = weechat::UiPort::for_buffer(buffer);
+
+    if (!ptr_account->connected())
+    {
+        ui->printf_error(fmt::format(
+            "{}: you are not connected to server", WEECHAT_XMPP_PLUGIN_NAME));
+        return WEECHAT_RC_OK;
+    }
+
+    static constexpr std::string_view kShows[] = {
+        "available", "chat", "away", "xa", "dnd"};
+    std::string show;
+    std::string status;
+    if (argc >= 2)
+    {
+        const std::string_view first(argv[1]);
+        if (std::ranges::contains(kShows, first))
+        {
+            show = std::string(first);
+            if (argc >= 3)
+                status = argv_eol[2];
+        }
+        else
+        {
+            status = argv_eol[1];
+        }
+    }
+    if (show == "available")
+        show.clear();
+
+    ptr_account->presence_show(show);
+    ptr_account->status(status);
+
+    std::optional<std::string> cap_hash;
+    ptr_account->connection.get_caps(::xmpp::StanzaView{}, &cap_hash);
+
+    struct caps_spec : stanza::spec {
+        caps_spec(const char *ver) : spec("c") {
+            xmlns<jabber_org::protocol::caps>();
+            attr("hash", "sha-1");
+            attr("node", "http://weechat.org");
+            attr("ver", ver ? ver : "");
+        }
+    };
+
+    auto pres = stanza::presence().from(ptr_account->jid());
+    pres.child(caps_spec(cap_hash ? cap_hash->c_str() : ""));
+    if (!show.empty())
+        pres.show(show);
+    if (!status.empty())
+        pres.status(status);
+    ptr_account->connection.send(pres.build(ptr_account->context).get());
+
+    ui->printf_network(fmt::format(
+        "Presence: {}{}",
+        show.empty() ? "available" : show,
+        status.empty() ? "" : fmt::format(" — {}", status)));
+    return WEECHAT_RC_OK;
+}
+
 int command__mood(const void *pointer, void *data,
                   struct t_gui_buffer *buffer, int argc,
                   char **argv, char **argv_eol)
