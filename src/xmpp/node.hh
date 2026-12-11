@@ -426,6 +426,21 @@ namespace stanza {
         presence& to(std::string_view s) { attr("to", s); return *this; }
         presence& type(std::string_view s) { attr("type", s); return *this; }
         presence& lang(std::string_view s) { attr("lang", s); return *this; }
+
+        presence& show(std::string_view s) { return add_text_child("show", s); }
+        presence& status(std::string_view s) { return add_text_child("status", s); }
+        presence& priority(int p) {
+            return add_text_child("priority", std::to_string(p));
+        }
+
+    private:
+        presence& add_text_child(std::string_view name, std::string_view s) {
+            struct el : virtual public spec {
+                el(std::string_view n, std::string_view t) : spec(n) { text(t); }
+            };
+            child(el{name, s});
+            return *this;
+        }
     };
 
     struct iq : virtual public spec,

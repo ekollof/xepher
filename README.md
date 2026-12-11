@@ -1135,6 +1135,7 @@ only after the server acknowledges publication.
 | `/voice <nick> [reason]` | Grant voice in a moderated room (role=participant; moderator) |
 | `/devoice <nick> [reason]` | Revoke voice (role=visitor; moderator) |
 | `/register-approve <roomnick>` / `/register-deny <roomnick>` | Answer a service-relayed registration request (§9.9; prompts appear in the room buffer) |
+| `/room-presence [available\|chat\|away\|xa\|dnd] [status...]` | Change availability in this room only (§7.7 directed presence; global presence unchanged) |
 | `/op <nick> [reason]` | Grant moderator role (admin/owner) |
 | `/deop <nick> [reason]` | Revoke moderator role back to participant (not a kick) |
 | `/affiliation list [owner\|admin\|member\|outcast]` | Query affiliation list (default: member) |

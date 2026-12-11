@@ -706,6 +706,77 @@ int command__register_deny(const void *pointer, void *data,
                                 false, "register-deny");
 }
 
+// XEP-0045 §7.7: change availability within this room only (directed
+// presence to room@service/nick with <show>/<status>).
+//   /room-presence [available|chat|away|xa|dnd] [status text...]
+// A non-show first argument is treated as the status text (available).
+int command__room_presence(const void *pointer, void *data,
+                           struct t_gui_buffer *buffer, int argc,
+                           char **argv, char **argv_eol)
+{
+    weechat::account *ptr_account = nullptr;
+    weechat::channel *ptr_channel = nullptr;
+
+    (void) pointer;
+    (void) data;
+
+    buffer__get_account_and_channel(buffer, &ptr_account, &ptr_channel);
+    if (!ptr_account)
+        return WEECHAT_RC_ERROR;
+
+    auto ui = weechat::UiPort::for_buffer(buffer);
+    if (!muc_admin_precheck(*ui, ptr_account, ptr_channel, "room-presence"))
+        return WEECHAT_RC_OK;
+
+    static constexpr std::string_view kShows[] = {
+        "available", "chat", "away", "xa", "dnd"};
+    std::string show;
+    std::string status;
+    if (argc >= 2)
+    {
+        const std::string_view first(argv[1]);
+        const bool first_is_show =
+            std::ranges::contains(kShows, first);
+        if (first_is_show)
+        {
+            show = std::string(first);
+            if (argc >= 3)
+                status = argv_eol[2];
+        }
+        else
+        {
+            status = argv_eol[1];
+        }
+    }
+    if (show == "available")
+        show.clear();
+
+    const std::string_view nick = ptr_channel->own_nick();
+    if (nick.empty())
+    {
+        ui->printf_error(fmt::format(
+            "{}: /room-presence: not in the room yet (no self nickname)",
+            WEECHAT_XMPP_PLUGIN_NAME));
+        return WEECHAT_RC_OK;
+    }
+
+    auto pres = stanza::presence()
+        .to(fmt::format("{}/{}", ptr_channel->id, nick))
+        .from(ptr_account->jid())
+        .id(stanza::uuid(ptr_account->context));
+    if (!show.empty())
+        pres.show(show);
+    if (!status.empty())
+        pres.status(status);
+    ptr_account->connection.send(pres.build(ptr_account->context).get());
+
+    ui->printf_network(fmt::format(
+        "Room presence: {}{}",
+        show.empty() ? "available" : show,
+        status.empty() ? "" : fmt::format(" — {}", status)));
+    return WEECHAT_RC_OK;
+}
+
 // XEP-0045 §9.5: grant moderator role.
 int command__op(const void *pointer, void *data,
                 struct t_gui_buffer *buffer, int argc,

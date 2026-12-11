@@ -49,6 +49,7 @@ int command__voice(COMMAND_ARGS);
 int command__voice_request(COMMAND_ARGS);
 int command__register_approve(COMMAND_ARGS);
 int command__register_deny(COMMAND_ARGS);
+int command__room_presence(COMMAND_ARGS);
 int command__devoice(COMMAND_ARGS);
 int command__op(COMMAND_ARGS);
 int command__deop(COMMAND_ARGS);

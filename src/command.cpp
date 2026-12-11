@@ -837,6 +837,18 @@ void command__init()
         weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /register-deny");
 
     hook = weechat_hook_command(
+        "room-presence",
+        N_("change your availability in this room only (XEP-0045 §7.7)"),
+        N_("[available|chat|away|xa|dnd] [status text...]"),
+        N_("Sends directed presence to room@service/nick (show/status only;\n"
+           "your global presence is unchanged). With no show argument the\n"
+           "rest of the line is the status text. No arguments resets to\n"
+           "plain available."),
+        nullptr, &command__room_presence, nullptr, nullptr);
+    if (!hook)
+        weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /room-presence");
+
+    hook = weechat_hook_command(
         "devoice",
         N_("revoke voice from a MUC occupant (XEP-0045 §9.6)"),
         N_("<nick> [<reason>]"),

@@ -5291,3 +5291,20 @@ TEST_CASE("XEP-0030 disco query node builders")
     CHECK(!bare_xml.contains("node="));
 }
 
+TEST_CASE("presence show/status/priority builders")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    auto pres = stanza::presence()
+        .to("coven@chat.shakespeare.lit/oldhag")
+        .from("wiccarocks@shakespeare.lit/laptop")
+        .id("kr7v143h");
+    pres.show("xa").status("gone where the goblins go").priority(5);
+    const std::string xml = stanza_to_xml(env.ctx, pres.build(env.ctx).get());
+    CHECK(xml.contains("<show>xa</show>"));
+    CHECK(xml.contains("<status>gone where the goblins go</status>"));
+    CHECK(xml.contains("<priority>5</priority>"));
+    CHECK(xml.contains("to=\"coven@chat.shakespeare.lit/oldhag\""));
+}
+
