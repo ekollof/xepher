@@ -12,6 +12,8 @@
 #
 #   ---
 #   title:
+#   geoloc: 48.171761,-3.3667986
+#   geoloc_text: Brittany, France
 #   ---
 #
 #   Body text here…
@@ -51,6 +53,8 @@ DEFAULTS = {
 
 _FRONTMATTER_RE = re.compile(r"^\s*---\s*\n(.*?)\n---\s*\n?", re.DOTALL)
 _TITLE_RE = re.compile(r"^title\s*:\s*(.*)$", re.MULTILINE)
+_GEOLOC_RE = re.compile(r"^geoloc\s*:\s*(.*)$", re.MULTILINE)
+_GEOLOC_TEXT_RE = re.compile(r"^geoloc_text\s*:\s*(.*)$", re.MULTILINE)
 
 
 # ---------------------------------------------------------------------------
@@ -85,18 +89,22 @@ def _initial_content(initial_body: str = "", is_reply: bool = False) -> str:
     """
     if is_reply:
         return initial_body if initial_body else ""
-    return f"---\ntitle: \n---\n\n{initial_body}"
+    return f"---\ntitle: \ngeoloc: \ngeoloc_text: \n---\n\n{initial_body}"
 
 
-def _parse_content(raw: str) -> tuple[str, str]:
+def _parse_content(raw: str) -> tuple[str, str, str, str]:
     """
-    Parse raw editor content into (title, body).
+    Parse raw editor content into (title, geoloc, geoloc_text, body).
 
-    Strips YAML frontmatter if present and extracts the `title:` field.
-    Returns (title, body) both stripped of leading/trailing whitespace.
-    An empty or absent title means no <title> element will be emitted.
+    Strips YAML frontmatter if present and extracts the `title:`,
+    `geoloc:` (lat,lon) and `geoloc_text:` fields.  Returns all fields
+    stripped of leading/trailing whitespace.  An empty or absent title
+    means no <title> element will be emitted; an empty geoloc means the
+    post is not geotagged (XEP-0472 §4.6.3).
     """
     title = ""
+    geoloc = ""
+    geoloc_text = ""
     body = raw
 
     m = _FRONTMATTER_RE.match(raw)
@@ -106,12 +114,19 @@ def _parse_content(raw: str) -> tuple[str, str]:
         tm = _TITLE_RE.search(fm_block)
         if tm:
             title = tm.group(1).strip()
+        gm = _GEOLOC_RE.search(fm_block)
+        if gm:
+            geoloc = gm.group(1).strip()
+        gm = _GEOLOC_TEXT_RE.search(fm_block)
+        if gm:
+            geoloc_text = gm.group(1).strip()
 
     body = body.strip()
-    return title, body
+    return title, geoloc, geoloc_text, body
 
 
-def _build_input(buf: str, title: str, body: str, reply_id: str = "") -> str:
+def _build_input(buf: str, title: str, geoloc: str, geoloc_text: str,
+                 body: str, reply_id: str = "") -> str:
     """Return the full string to place in the input bar."""
     buf_type = weechat.buffer_get_string(buf, "localvar_type")
     remote_jid = weechat.buffer_get_string(buf, "localvar_remote_jid")
@@ -120,6 +135,9 @@ def _build_input(buf: str, title: str, body: str, reply_id: str = "") -> str:
     # We pass it as: --title <title> --
     # The C++ parser reads everything between --title and -- as the title.
     title_flag = f"--title {title} " if title else ""
+    geoloc_flag = f"--geoloc {geoloc} " if geoloc else ""
+    geoloc_text_flag = f"--geoloc-text {geoloc_text} " if geoloc and geoloc_text else ""
+    title_flag = geoloc_flag + geoloc_text_flag + title_flag
 
     if reply_id:
         if buf_type == "feed" and remote_jid:
@@ -156,7 +174,7 @@ def _finish(buf: str, path: str, reply_id: str, mouse_was_on: bool) -> None:
         except OSError:
             pass
 
-    title, body = _parse_content(raw)
+    title, geoloc, geoloc_text, body = _parse_content(raw)
 
     if not body:
         weechat.prnt(buf, f"{SCRIPT_NAME}: empty content, cancelled")
@@ -165,7 +183,7 @@ def _finish(buf: str, path: str, reply_id: str, mouse_was_on: bool) -> None:
         weechat.command(buf, "/redraw")
         return
 
-    cmd = _build_input(buf, title, body, reply_id)
+    cmd = _build_input(buf, title, geoloc, geoloc_text, body, reply_id)
     weechat.buffer_set(buf, "input", cmd)
     weechat.buffer_set(buf, "input_pos", str(len(cmd)))
     weechat.command(buf, "/redraw")

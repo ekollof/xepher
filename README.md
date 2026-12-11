@@ -1448,9 +1448,9 @@ attempt to decrypt the same encrypted message twice.
 | `/feed subscribe <service> <node>` | Subscribe to a PubSub node |
 | `/feed unsubscribe <service> <node>` | Unsubscribe from a PubSub node |
 | `/feed subscriptions <service>` | List subscribed nodes on a service |
-| `/feed post <service> <node> [--open] [--title <t>] <text>` | Publish a microblog Atom entry (XEP-0472); `--title` sets Atom `<title>` |
-| `/feed post [--open] [--title <t>] <text>` | Short form: post from a feed buffer (service/node inferred) |
-| `/feed post --edit` | Open `$EDITOR` via `feed_compose.py`; YAML frontmatter for optional title |
+| `/feed post <service> <node> [--open] [--title <t>] [--geoloc <lat,lon>] [--geoloc-text <desc>] <text>` | Publish a microblog Atom entry (XEP-0472); `--title` sets Atom `<title>`; `--geoloc`/`--geoloc-text` prefix flags (before `--`, e.g. `--geoloc 48.17,-3.37 --geoloc-text Brittany -- Body`) geotag the post with an XEP-0080 `<geoloc>` element (§4.6.3) |
+| `/feed post [--open] [--title <t>] [--geoloc <lat,lon>] [--geoloc-text <desc>] <text>` | Short form: post from a feed buffer (service/node inferred) |
+| `/feed post --edit` | Open `$EDITOR` via `feed_compose.py`; YAML frontmatter for optional title, `geoloc:` (lat,lon) and `geoloc_text:` |
 | `/feed post -- <text>` | `--` separator: body starts with JID-like word or URL |
 | `/feed reply <service> <node> <item-id\|#N> <text>` | Reply with `thr:in-reply-to` threading (no title) |
 | `/feed reply #N <text>` | Short form reply using item alias |

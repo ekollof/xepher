@@ -86,6 +86,10 @@ struct pending_feed_post
 
     // Post metadata
     std::string title;              // may be empty
+    // Optional XEP-0472 §4.6.3 geotag (XEP-0080 <geoloc>); lat/lon empty = none
+    std::string geoloc_lat;
+    std::string geoloc_lon;
+    std::string geoloc_text;        // optional human-readable description
     bool        access_open        = false;
     std::string item_uuid;          // pre-generated UUID
     std::string atom_id;            // pre-generated tag: URI

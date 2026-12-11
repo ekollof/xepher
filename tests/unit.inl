@@ -3334,6 +3334,35 @@ TEST_CASE("XEP-0277 Atom entry builder")
     CHECK(xml.find("<generator uri=\"https://github.com/ekollof/xepher\"") != std::string::npos);
 }
 
+TEST_CASE("XEP-0472 geotag builder")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    stanza::xep0277::entry entry;
+    entry.title_text("Is lost in the forest. Need help!")
+        .atom_id("tag:montague.lit,2008-05-08:posts-1zr23z8a")
+        .published("2008-05-08T18:43:01Z")
+        .updated("2008-05-08T18:43:01Z")
+        .geoloc("48.171761", "-3.3667986", "Brittany, France");
+
+    auto built = entry.build(env.ctx);
+    std::string xml = stanza_to_xml(env.ctx, built.get());
+
+    CHECK(xml.contains("<geoloc xmlns=\"http://jabber.org/protocol/geoloc\">"));
+    CHECK(xml.contains("<lat>48.171761</lat>"));
+    CHECK(xml.contains("<lon>-3.3667986</lon>"));
+    CHECK(xml.contains("<text>Brittany, France</text>"));
+
+    // No descriptive text: element omitted entirely.
+    stanza::xep0277::entry bare;
+    bare.geoloc("48.171761", "-3.3667986");
+    const std::string bare_xml =
+        stanza_to_xml(env.ctx, bare.build(env.ctx).get());
+    CHECK(bare_xml.contains("<lon>-3.3667986</lon>"));
+    CHECK(!bare_xml.contains("<text>"));
+}
+
 TEST_CASE("XEP-0511 rdf:Description link metadata builder")
 {
     unit_strophe_env env;

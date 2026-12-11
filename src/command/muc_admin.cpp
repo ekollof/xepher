@@ -19,6 +19,7 @@
 #include <string_view>
 #include <span>
 #include <expected>
+#include <charconv>
 #include <fmt/core.h>
 #include <fmt/chrono.h>
 #include <weechat/weechat-plugin.h>

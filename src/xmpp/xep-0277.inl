@@ -80,6 +80,36 @@ namespace stanza {
                 return *this;
             }
 
+            // XEP-0472 §4.6.3 geotag: XEP-0080 <geoloc> child of the entry.
+            entry& geoloc(std::string_view lat, std::string_view lon,
+                          std::string_view text = {}) {
+                struct geoloc_el : virtual public spec {
+                    geoloc_el(std::string_view la, std::string_view lo,
+                              std::string_view t)
+                        : spec("geoloc")
+                    {
+                        xmlns<jabber_org::protocol::geoloc>();
+                        struct lat_el : virtual public spec {
+                            explicit lat_el(std::string_view v) : spec("lat") { text(v); }
+                        };
+                        struct lon_el : virtual public spec {
+                            explicit lon_el(std::string_view v) : spec("lon") { text(v); }
+                        };
+                        child(lat_el{la});
+                        child(lon_el{lo});
+                        if (!t.empty())
+                        {
+                            struct text_el : virtual public spec {
+                                explicit text_el(std::string_view v) : spec("text") { text(v); }
+                            };
+                            child(text_el{t});
+                        }
+                    }
+                };
+                child(geoloc_el{lat, lon, text});
+                return *this;
+            }
+
             entry& content_text(std::string_view text) {
                 struct content_el : virtual public spec {
                     explicit content_el(std::string_view t) : spec("content") {

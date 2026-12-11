@@ -1770,25 +1770,92 @@ int command__feed(const void *pointer, void *data,
              return WEECHAT_RC_OK;
          }
 
-         // Parse optional --title <value> -- prefix from body_raw.
-         // feed_compose.py emits: --title My Title -- Body text
-         // The title is everything between "--title " and the first " -- ".
-         // Falls back to the first line of the body when absent.
+         // Parse optional --title/--geoloc/--geoloc-text <value> -- prefixes
+         // from body_raw, in any order (feed_compose.py emits:
+         // --geoloc lat,lon --title My Title -- Body text).  Each value runs
+         // up to the first " -- " separator.  A --title flag without a
+         // separator is left in the body (legacy behaviour); a malformed
+         // --geoloc value aborts the post.
          std::string post_title;
-         std::string_view body_sv(body_raw);
-         constexpr std::string_view kTitleFlag = "--title ";
-         if (body_sv.substr(0, kTitleFlag.size()) == kTitleFlag)
+         std::string geoloc_lat, geoloc_lon, geoloc_text;
+         for (;;)
          {
-             auto rest      = body_sv.substr(kTitleFlag.size());
-             auto sep_pos   = rest.find(" -- ");
-             if (sep_pos != std::string_view::npos)
+             std::string_view cur(body_raw);
+             auto flag_value = [&](std::string_view flag) -> std::optional<std::string> {
+                 if (!cur.starts_with(flag))
+                     return std::nullopt;
+                 auto rest = cur.substr(flag.size());
+                 const auto sep = rest.find(" -- ");
+                 if (sep == std::string_view::npos)
+                     return std::nullopt;
+                 body_raw = rest.data() + sep + 4;   // skip value + " -- "
+                 return std::string(rest.substr(0, sep));
+             };
+             if (auto v = flag_value("--title "); v)
              {
-                 post_title = std::string(rest.substr(0, sep_pos));
-                 body_raw   = body_raw
-                              + kTitleFlag.size()  // skip "--title "
-                              + sep_pos            // skip title value
-                              + 4;                 // skip " -- "
+                 post_title = *v;
+                 continue;
              }
+             if (auto v = flag_value("--geoloc-text "); v)
+             {
+                 geoloc_text = *v;
+                 continue;
+             }
+             if (cur.starts_with("--geoloc "))
+             {
+                 auto v = flag_value("--geoloc ");
+                 auto parse_coord = [](std::string_view s)
+                     -> std::expected<double, std::string> {
+                     const auto b = s.find_first_not_of(' ');
+                     if (b == std::string_view::npos)
+                         return std::unexpected("empty coordinate");
+                     s = s.substr(b, s.find_last_not_of(' ') - b + 1);
+                     double d = 0;
+                     const auto [ptr, ec] =
+                         std::from_chars(s.data(), s.data() + s.size(), d);
+                     if (ec != std::errc{} || ptr != s.data() + s.size())
+                         return std::unexpected("not a number");
+                     return d;
+                 };
+                 auto fail = [&](std::string_view why) {
+                     ui->printf_error(fmt::format(
+                         "{}: /feed post: invalid --geoloc {} (expected "
+                         "'--geoloc lat,lon -- ...' with lat in [-90,90], "
+                         "lon in [-180,180])",
+                         WEECHAT_XMPP_PLUGIN_NAME, why));
+                 };
+                 if (!v)
+                 {
+                     fail("missing ' -- ' separator");
+                     return WEECHAT_RC_OK;
+                 }
+                 const auto comma = v->find(',');
+                 auto trim = [](std::string_view s) {
+                     const auto b = s.find_first_not_of(' ');
+                     return b == std::string_view::npos
+                         ? std::string_view{}
+                         : s.substr(b, s.find_last_not_of(' ') - b + 1);
+                 };
+                 const std::string_view lat_sv = comma == std::string::npos
+                     ? std::string_view{}
+                     : trim(std::string_view(*v).substr(0, comma));
+                 const std::string_view lon_sv = comma == std::string::npos
+                     ? std::string_view{}
+                     : trim(std::string_view(*v).substr(comma + 1));
+                 auto lat = parse_coord(lat_sv);
+                 auto lon = parse_coord(lon_sv);
+                 if (!lat || !lon || *lat < -90.0 || *lat > 90.0
+                     || *lon < -180.0 || *lon > 180.0)
+                 {
+                     fail(lat ? (!lon ? lon.error() : "coordinate out of range")
+                              : lat.error());
+                     return WEECHAT_RC_OK;
+                 }
+                 geoloc_lat = std::string(lat_sv);
+                 geoloc_lon = std::string(lon_sv);
+                 continue;
+             }
+             break;
          }
          const std::string body(body_raw);
 
@@ -1838,6 +1905,9 @@ int command__feed(const void *pointer, void *data,
         pfp.reply_target_service = reply_target_service;
         pfp.reply_target_node  = reply_target_node;
         pfp.title              = post_title;
+        pfp.geoloc_lat         = geoloc_lat;
+        pfp.geoloc_lon         = geoloc_lon;
+        pfp.geoloc_text        = geoloc_text;
         pfp.access_open        = access_open;
         pfp.item_uuid          = item_uuid;
         pfp.atom_id            = atom_id;

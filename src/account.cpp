@@ -1200,6 +1200,12 @@ std::string weechat::account::save_feed_draft(const xepher::pending_feed_post &p
     fprintf(f, "node: %s\n", post.node.c_str());
     if (!post.title.empty())
         fprintf(f, "title: %s\n", post.title.c_str());
+    if (!post.geoloc_lat.empty())
+    {
+        fprintf(f, "geoloc: %s,%s\n", post.geoloc_lat.c_str(), post.geoloc_lon.c_str());
+        if (!post.geoloc_text.empty())
+            fprintf(f, "geoloc_text: %s\n", post.geoloc_text.c_str());
+    }
     if (post.is_reply && !post.reply_to_id.empty())
         fprintf(f, "reply_to: %s\n", post.reply_to_id.c_str());
     fprintf(f, "---\n");
@@ -1265,6 +1271,10 @@ void weechat::account::build_and_publish_post(const xepher::pending_feed_post &p
     // <content type='text'> — omitted for comments (body is in <title> per XEP-0277 §3.2)
     if (!is_comment)
         entry_spec.content_text(body);
+
+    // XEP-0472 §4.6.3 geotag (--geoloc lat,lon prefix flag)
+    if (!post.geoloc_lat.empty())
+        entry_spec.geoloc(post.geoloc_lat, post.geoloc_lon, post.geoloc_text);
 
     // <file-sharing xmlns='urn:xmpp:sfs:0'> for each embed (XEP-0447)
     for (const auto &emb : post.embeds)
