@@ -28,6 +28,16 @@ namespace xmpp {
         loc.street   = geoloc_el.child("street").text();
         loc.name     = geoloc_el.child("name").text();
         loc.accuracy = geoloc_el.child("accuracy").text();
+        loc.area        = geoloc_el.child("area").text();
+        loc.regioncode  = geoloc_el.child("regioncode").text();
+        loc.description = geoloc_el.child("description").text();
+        loc.alt         = geoloc_el.child("alt").text();
+        loc.altaccuracy = geoloc_el.child("altaccuracy").text();
+        loc.bearing     = geoloc_el.child("bearing").text();
+        loc.speed       = geoloc_el.child("speed").text();
+        loc.datum       = geoloc_el.child("datum").text();
+        loc.tzo         = geoloc_el.child("tzo").text();
+        loc.uri         = geoloc_el.child("uri").text();
         loc.text      = geoloc_el.child("text").text();
         loc.timestamp = geoloc_el.child("timestamp").text();
         return loc;

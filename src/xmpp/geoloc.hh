@@ -28,6 +28,16 @@ namespace xmpp {
         std::string street;
         std::string name;
         std::string accuracy;
+        std::string area;
+        std::string regioncode;
+        std::string description;
+        std::string alt;
+        std::string altaccuracy;
+        std::string bearing;
+        std::string speed;
+        std::string datum;
+        std::string tzo;
+        std::string uri;
         std::string text;
         std::string timestamp;
 
@@ -37,7 +47,11 @@ namespace xmpp {
                 && region.empty() && country.empty() && countrycode.empty()
                 && postalcode.empty() && venue.empty() && building.empty()
                 && floor.empty() && room.empty() && street.empty()
-                && name.empty() && accuracy.empty() && text.empty();
+                && name.empty() && accuracy.empty() && area.empty()
+                && regioncode.empty() && description.empty() && alt.empty()
+                && altaccuracy.empty() && bearing.empty() && speed.empty()
+                && datum.empty() && tzo.empty() && uri.empty()
+                && text.empty();
         }
     };
 

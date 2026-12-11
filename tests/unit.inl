@@ -5495,3 +5495,40 @@ TEST_CASE("XEP-0080 venue fields build and parse")
     CHECK(loc->accuracy == "25");
 }
 
+TEST_CASE("XEP-0080 sensor and area fields build and parse")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    stanza::xep0080::geoloc payload;
+    payload.lat("39.75").lon("-104.99")
+        .area("Central Park").regioncode("US-CO")
+        .description("Bill's house")
+        .alt("1609").altaccuracy("10").bearing("270")
+        .speed("52.69").datum("WGS84").tzo("-07:00")
+        .uri("http://www.esbnyc.com/");
+
+    auto built = payload.build(env.ctx);
+    const std::string xml = stanza_to_xml(env.ctx, built.get());
+    CHECK(xml.contains("<area>Central Park</area>"));
+    CHECK(xml.contains("<regioncode>US-CO</regioncode>"));
+    CHECK(xml.contains("<alt>1609</alt>"));
+    CHECK(xml.contains("<bearing>270</bearing>"));
+    CHECK(xml.contains("<speed>52.69</speed>"));
+    CHECK(xml.contains("<tzo>-07:00</tzo>"));
+    CHECK(xml.contains("<uri>http://www.esbnyc.com/</uri>"));
+
+    auto loc = xmpp::parse_geoloc(xmpp::StanzaView(built.get()));
+    REQUIRE(loc.has_value());
+    CHECK(loc->area == "Central Park");
+    CHECK(loc->regioncode == "US-CO");
+    CHECK(loc->description == "Bill's house");
+    CHECK(loc->alt == "1609");
+    CHECK(loc->altaccuracy == "10");
+    CHECK(loc->bearing == "270");
+    CHECK(loc->speed == "52.69");
+    CHECK(loc->datum == "WGS84");
+    CHECK(loc->tzo == "-07:00");
+    CHECK(loc->uri == "http://www.esbnyc.com/");
+}
+

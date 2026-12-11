@@ -33,6 +33,16 @@ namespace stanza {
             geoloc& street(std::string_view v) { return add_child_text("street", v); }
             geoloc& name(std::string_view v) { return add_child_text("name", v); }
             geoloc& accuracy(std::string_view v) { return add_child_text("accuracy", v); }
+            geoloc& area(std::string_view v) { return add_child_text("area", v); }
+            geoloc& regioncode(std::string_view v) { return add_child_text("regioncode", v); }
+            geoloc& description(std::string_view v) { return add_child_text("description", v); }
+            geoloc& alt(std::string_view v) { return add_child_text("alt", v); }
+            geoloc& altaccuracy(std::string_view v) { return add_child_text("altaccuracy", v); }
+            geoloc& bearing(std::string_view v) { return add_child_text("bearing", v); }
+            geoloc& speed(std::string_view v) { return add_child_text("speed", v); }
+            geoloc& datum(std::string_view v) { return add_child_text("datum", v); }
+            geoloc& tzo(std::string_view v) { return add_child_text("tzo", v); }
+            geoloc& uri(std::string_view v) { return add_child_text("uri", v); }
             geoloc& text(std::string_view v) { return add_child_text("text", v); }
             geoloc& timestamp(std::string_view v) { return add_child_text("timestamp", v); }
 

@@ -281,7 +281,8 @@ int command__mood(const void *pointer, void *data,
 // XEP-0080 §4: publish own location to the PEP geoloc node.
 //   /geoloc <lat,lon> [--locality X] [--region Y] [--country Z]
 //                     [--countrycode CC] [--postalcode PC] [--venue V] [--building B]
-//                     [--floor F] [--room R] [--street S] [--name N] [--accuracy M] [description...]
+//                     [--floor F] [--room R] [--street S] [--name N] [--accuracy M] [--area A] [--regioncode RC] [--description D]
+//                     [--alt AL] [--altaccuracy AA] [--bearing B] [--speed S] [--datum DA] [--tzo TZ] [--uri U] [description...]
 //   /geoloc off                          publish empty <geoloc/> (stop)
 int command__geoloc(const void *pointer, void *data,
                     struct t_gui_buffer *buffer, int argc,
@@ -313,7 +314,8 @@ int command__geoloc(const void *pointer, void *data,
             "{}: usage: /geoloc <lat,lon> [--locality X] [--region Y] "
             "[--country Z] [--countrycode CC] [--postalcode PC] "
             "[--venue V] [--building B] [--floor F] [--room R] [--street S] "
-            "[--name N] [--accuracy M] [description...] | /geoloc off",
+            "[--name N] [--accuracy M] [--area A] [--regioncode RC] [--description D] "
+            "[--alt AL] [--altaccuracy AA] [--bearing B] [--speed S] [--datum DA] [--tzo TZ] [--uri U] [description...] | /geoloc off",
             WEECHAT_XMPP_PLUGIN_NAME));
         return WEECHAT_RC_OK;
     }
@@ -357,6 +359,8 @@ int command__geoloc(const void *pointer, void *data,
         // Both "--flag value" and "--flag=value" forms are accepted.
         std::string locality, region, country, countrycode, postalcode;
         std::string venue, building, floor, room, street, name, accuracy;
+        std::string area, regioncode, description, alt, altaccuracy;
+        std::string bearing, speed, datum, tzo, uri;
         int idx = 2;
         auto flag_value = [&](std::string_view flag) -> std::optional<std::string> {
             if (idx >= argc)
@@ -395,13 +399,18 @@ int command__geoloc(const void *pointer, void *data,
             return tok == flag || tok.starts_with(fmt::format("{}=", flag));
         };
         bool missing_value = false;
-        for (auto [flag, out] : std::array<std::pair<std::string_view, std::string *>, 12>{
+        for (auto [flag, out] : std::array<std::pair<std::string_view, std::string *>, 22>{
                  {{"--locality", &locality}, {"--region", &region},
                   {"--country", &country}, {"--countrycode", &countrycode},
                   {"--postalcode", &postalcode}, {"--venue", &venue},
                   {"--building", &building}, {"--floor", &floor},
                   {"--room", &room}, {"--street", &street},
-                  {"--name", &name}, {"--accuracy", &accuracy}}})
+                  {"--name", &name}, {"--accuracy", &accuracy},
+                  {"--area", &area}, {"--regioncode", &regioncode},
+                  {"--description", &description}, {"--alt", &alt},
+                  {"--altaccuracy", &altaccuracy}, {"--bearing", &bearing},
+                  {"--speed", &speed}, {"--datum", &datum},
+                  {"--tzo", &tzo}, {"--uri", &uri}}})
         {
             if (flag_present(flag) && !take_flag(flag, *out))
                 missing_value = true;
@@ -418,13 +427,52 @@ int command__geoloc(const void *pointer, void *data,
                 return WEECHAT_RC_OK;
             }
         }
+        // Numeric sensor fields: alt (any sign), altaccuracy/speed >= 0,
+        // bearing within [0, 360] degrees. tzo must look like +HH:MM/-HH:MM.
+        auto numeric_ok = [](const std::string &v, double lo, double hi) {
+            if (v.empty())
+                return true;
+            auto d = parse_double(v);
+            return d && *d >= lo && *d <= hi;
+        };
+        if (!numeric_ok(alt, -1e9, 1e9) || !numeric_ok(altaccuracy, 0.0, 1e9)
+            || !numeric_ok(bearing, 0.0, 360.0) || !numeric_ok(speed, 0.0, 1e9))
+        {
+            ui->printf_error(fmt::format(
+                "{}: /geoloc: invalid numeric sensor field "
+                "(--alt metres any sign, --altaccuracy/--speed >= 0, "
+                "--bearing 0..360)",
+                WEECHAT_XMPP_PLUGIN_NAME));
+            return WEECHAT_RC_OK;
+        }
+        if (!tzo.empty())
+        {
+            auto digits = [](std::string_view s) {
+                return std::ranges::all_of(s, [](char c) {
+                    return std::isdigit(static_cast<unsigned char>(c));
+                });
+            };
+            const std::string_view tzo_sv(tzo);
+            const bool shape_ok = tzo.size() == 6
+                && (tzo[0] == '+' || tzo[0] == '-')
+                && tzo[3] == ':'
+                && digits(tzo_sv.substr(1, 2)) && digits(tzo_sv.substr(4));
+            if (!shape_ok)
+            {
+                ui->printf_error(fmt::format(
+                    "{}: /geoloc: invalid --tzo '{}' (expected +HH:MM or -HH:MM)",
+                    WEECHAT_XMPP_PLUGIN_NAME, tzo));
+                return WEECHAT_RC_OK;
+            }
+        }
         if (missing_value)
         {
             ui->printf_error(fmt::format(
                 "{}: usage: /geoloc <lat,lon> [--locality X] [--region Y] "
                 "[--country Z] [--countrycode CC] [--postalcode PC] "
                 "[--venue V] [--building B] [--floor F] [--room R] [--street S] "
-                "[--name N] [--accuracy M] [description...] | /geoloc off",
+                "[--name N] [--accuracy M] [--area A] [--regioncode RC] [--description D] "
+                "[--alt AL] [--altaccuracy AA] [--bearing B] [--speed S] [--datum DA] [--tzo TZ] [--uri U] [description...] | /geoloc off",
                 WEECHAT_XMPP_PLUGIN_NAME));
             return WEECHAT_RC_OK;
         }
@@ -447,6 +495,16 @@ int command__geoloc(const void *pointer, void *data,
         if (!street.empty()) payload.street(street);
         if (!name.empty()) payload.name(name);
         if (!accuracy.empty()) payload.accuracy(accuracy);
+        if (!area.empty()) payload.area(area);
+        if (!regioncode.empty()) payload.regioncode(regioncode);
+        if (!description.empty()) payload.description(description);
+        if (!alt.empty()) payload.alt(alt);
+        if (!altaccuracy.empty()) payload.altaccuracy(altaccuracy);
+        if (!bearing.empty()) payload.bearing(bearing);
+        if (!speed.empty()) payload.speed(speed);
+        if (!datum.empty()) payload.datum(datum);
+        if (!tzo.empty()) payload.tzo(tzo);
+        if (!uri.empty()) payload.uri(uri);
         if (idx < argc)
             payload.text(std::string_view(argv_eol[idx]));
         payload.timestamp(ts);

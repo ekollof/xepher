@@ -715,9 +715,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0080.html' />
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.10.0</xmpp:version>
-        <xmpp:note xml:lang='en'>User Location - /geoloc &lt;lat,lon&gt; [description] publishes &lt;geoloc&gt; (lat/lon validated ranges, optional &lt;text&gt;, &lt;timestamp&gt;) to the own PEP node http://jabber.org/protocol/geoloc (§4); /geoloc off publishes an empty &lt;geoloc/&gt; stop element; http://jabber.org/protocol/geoloc and +notify advertised in caps; feed posts can be geotagged with the same element (XEP-0472 §4.6.3). Receiving contacts' PEP geoloc events renders a one-line summary (coords, locality/region, country, text) in the account buffer, with empty-element stops reported; civil-location and venue fields (locality/region/country/countrycode/postalcode/venue/building/floor/room/street/name/accuracy) are published via /geoloc flags; sensor fields (alt/bearing/speed/datum/tzo/uri) are not</xmpp:note>
+        <xmpp:note xml:lang='en'>User Location - /geoloc &lt;lat,lon&gt; [description] publishes &lt;geoloc&gt; (lat/lon validated ranges, optional &lt;text&gt;, &lt;timestamp&gt;) to the own PEP node http://jabber.org/protocol/geoloc (§4); /geoloc off publishes an empty &lt;geoloc/&gt; stop element; http://jabber.org/protocol/geoloc and +notify advertised in caps; feed posts can be geotagged with the same element (XEP-0472 §4.6.3). Receiving contacts' PEP geoloc events renders a one-line summary (coords, locality/region, country, text) in the account buffer, with empty-element stops reported; civil, venue and sensor fields (locality/region/country/countrycode/postalcode/venue/building/floor/room/street/name/accuracy/area/regioncode/description/alt/altaccuracy/bearing/speed/datum/tzo/uri) are published via /geoloc flags and parsed on receive; deprecated &lt;error&gt; is neither emitted nor parsed</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
