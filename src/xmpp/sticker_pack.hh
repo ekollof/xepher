@@ -101,5 +101,6 @@ void handle_sticker_pack_fetch_result(weechat::account &account,
                                       std::string_view jid,
                                       std::string_view item_id,
                                       bool import_after_fetch,
+                                      int send_index,
                                       t_gui_buffer *buffer,
                                       const xmpp::StanzaView &pubsub);

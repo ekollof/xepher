@@ -640,7 +640,7 @@ void command__init()
     hook = weechat_hook_command(
         "stickerpack",
         N_("browse or import sticker packs (XEP-0449)"),
-        N_("list [jid] | show <jid> <item-id> | import <jid> <item-id> | create <dir> <name> [summary]"),
+        N_("list [jid] | show <jid> <item-id> | import <jid> <item-id> | create <dir> <name> [summary] | send <jid> <item-id> <n>"),
         N_("Sticker packs live on PEP node urn:xmpp:stickers:0.\n\n"
            "create uploads every image in <dir> (icon.png skipped, desc = filename stem),\n"
            "computes the §4.3.2 pack hash id, and publishes the pack.\n\n"
@@ -649,7 +649,8 @@ void command__init()
            "  /stickerpack list romeo@montague.lit\n"
            "  /stickerpack show romeo@montague.lit EpRv28DHHzFrE4zd+xaNpVb4\n"
            "  /stickerpack import romeo@montague.lit EpRv28DHHzFrE4zd+xaNpVb4\n"
-           "  /stickerpack create ~/stickers/mochi Mochi Mochi the cat"),
+           "  /stickerpack create ~/stickers/mochi Mochi Mochi the cat\n"
+           "  /stickerpack send romeo@montague.lit EpRv28DHHzFrE4zd+xaNpVb4 1  (in a chat buffer)"),
         nullptr, &command__stickerpack, nullptr, nullptr);
     if (!hook)
         weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /stickerpack");

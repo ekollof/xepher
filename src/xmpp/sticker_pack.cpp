@@ -401,6 +401,7 @@ void handle_sticker_pack_fetch_result(weechat::account &account,
                                       std::string_view jid,
                                       std::string_view item_id,
                                       bool import_after_fetch,
+                                      int send_index,
                                       t_gui_buffer *buffer,
                                       const xmpp::StanzaView &pubsub)
 {
@@ -423,6 +424,70 @@ void handle_sticker_pack_fetch_result(weechat::account &account,
         ui->printf_error(fmt::format(
             "{}: no sticker packs found at {} (node urn:xmpp:stickers:0)",
             WEECHAT_XMPP_PLUGIN_NAME, jid));
+        return;
+    }
+
+    if (send_index > 0)
+    {
+        // XEP-0449 §4.4: send sticker N using the pack item's <file/> and
+        // <sources/> as the template (first source is used as the URL).
+        weechat::channel *target = nullptr;
+        for (auto &[cid, ch] : account.channels)
+        {
+            if (ch.buffer == buffer)
+            {
+                target = &ch;
+                break;
+            }
+        }
+        if (!target
+            || (target->type != weechat::channel::chat_type::PM
+                && target->type != weechat::channel::chat_type::MUC))
+        {
+            ui->printf_error(fmt::format(
+                "{}: /stickerpack send must run in a PM or MUC buffer",
+                WEECHAT_XMPP_PLUGIN_NAME));
+            return;
+        }
+
+        const xmpp::sticker_pack &pack = packs.front();
+        if (static_cast<size_t>(send_index) > pack.items.size())
+        {
+            ui->printf_error(fmt::format(
+                "{}: sticker pack '{}' has {} stickers (index {} out of range)",
+                WEECHAT_XMPP_PLUGIN_NAME, pack.name, pack.items.size(),
+                send_index));
+            return;
+        }
+        const xmpp::sticker_pack_item &st = pack.items[send_index - 1];
+        if (st.sources.empty())
+        {
+            ui->printf_error(fmt::format(
+                "{}: sticker {} in pack '{}' has no sources",
+                WEECHAT_XMPP_PLUGIN_NAME, send_index, pack.name));
+            return;
+        }
+
+        weechat::channel::file_metadata meta;
+        meta.content_type = st.media_type.empty() ? "image/png" : st.media_type;
+        if (!st.name.empty())
+            meta.filename = st.name;
+        else if (meta.content_type.starts_with("image/"))
+            meta.filename = fmt::format("{}.{}", st.desc,
+                                        meta.content_type.substr(6));
+        else
+            meta.filename = st.desc;
+        meta.size = static_cast<size_t>(st.size);
+        meta.hashes = st.hashes;
+        meta.width = st.width > 0 ? static_cast<size_t>(st.width) : 0;
+        meta.height = st.height > 0 ? static_cast<size_t>(st.height) : 0;
+        meta.is_sticker = true;
+
+        const std::string body = st.desc.empty() ? "🖼️" : st.desc;
+        target->send_message(target->id, body, st.sources.front(), meta);
+
+        ui->printf_network(fmt::format(
+            "Sent sticker {} from pack '{}'", send_index, pack.name));
         return;
     }
 

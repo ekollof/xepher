@@ -523,13 +523,46 @@ int command__stickerpack(const void *pointer, void *data,
     const bool is_show   = sub == "show";
     const bool is_import = sub == "import";
     const bool is_create = sub == "create";
-    if (!is_list && !is_show && !is_import && !is_create)
+    const bool is_send   = sub == "send";
+    if (!is_list && !is_show && !is_import && !is_create && !is_send)
     {
         ui->printf_error(fmt::format(
             "{}: usage: /stickerpack list [jid] | show <jid> <item-id> | "
-            "import <jid> <item-id> | create <dir> <name> [summary]",
+            "import <jid> <item-id> | create <dir> <name> [summary] | "
+            "send <jid> <item-id> <n>",
             WEECHAT_XMPP_PLUGIN_NAME));
         return WEECHAT_RC_OK;
+    }
+
+    int send_index = 0;
+    if (is_send)
+    {
+        if (!ptr_channel
+            || (ptr_channel->type != weechat::channel::chat_type::PM
+                && ptr_channel->type != weechat::channel::chat_type::MUC))
+        {
+            ui->printf_error(fmt::format(
+                "{}: /stickerpack send must be executed in a PM or MUC buffer "
+                "(find the sticker number with /stickerpack show)",
+                WEECHAT_XMPP_PLUGIN_NAME));
+            return WEECHAT_RC_OK;
+        }
+        if (argc < 5)
+        {
+            ui->printf_error(fmt::format(
+                "{}: usage: /stickerpack send <jid> <item-id> <n>",
+                WEECHAT_XMPP_PLUGIN_NAME));
+            return WEECHAT_RC_OK;
+        }
+        auto idx = parse_int64(argv[4]);
+        if (!idx || *idx < 1)
+        {
+            ui->printf_error(fmt::format(
+                "{}: /stickerpack send: invalid sticker number '{}'",
+                WEECHAT_XMPP_PLUGIN_NAME, argv[4]));
+            return WEECHAT_RC_OK;
+        }
+        send_index = static_cast<int>(*idx);
     }
 
     if (is_create)
@@ -650,7 +683,7 @@ int command__stickerpack(const void *pointer, void *data,
     auto pubsub = stanza::xep0060::pubsub().items(items);
 
     ptr_account->sticker_pack_fetches[uid] = {
-        target_jid, item_id, is_import, buffer};
+        target_jid, item_id, is_import, send_index, buffer};
     auto iq = stanza::iq()
         .type("get")
         .id(uid)

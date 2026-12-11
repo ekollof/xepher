@@ -61,7 +61,8 @@ bool weechat::connection::handle_pubsub_feed_iq_event(xmpp_stanza_t *stanza)
                     handled = true;
                     handle_sticker_pack_fetch_result(
                         account, sp_ctx.jid, sp_ctx.item_id,
-                        sp_ctx.import_after_fetch, sp_ctx.buffer, pubsub_feed);
+                        sp_ctx.import_after_fetch, sp_ctx.send_index,
+                        sp_ctx.buffer, pubsub_feed);
                     return handled;
                 }
                 // Clean up successful publish tracking and trigger a re-fetch so the

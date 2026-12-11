@@ -409,6 +409,7 @@ namespace weechat
             std::string              jid;
             std::string              item_id; // empty = list whole node
             bool                     import_after_fetch = false;
+            int                      send_index = 0; // >0: send sticker N (1-based)
             struct t_gui_buffer     *buffer = nullptr;
         };
         std::unordered_map<std::string, sticker_pack_fetch_info> sticker_pack_fetches;
