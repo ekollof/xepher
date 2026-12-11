@@ -20,6 +20,7 @@
 #include "xmpp/node.hh"
 #include "xmpp/stanza.hh"
 #include "xmpp/message_pep_feed.hh"
+#include "xmpp/sticker_pack.hh"
 #include "xmpp/iq_pubsub_feed.hh"
 #include "xmpp/xep-0059.inl"
 #include "xmpp/xep-0060.inl"

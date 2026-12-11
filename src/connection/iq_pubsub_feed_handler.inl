@@ -52,6 +52,18 @@ bool weechat::connection::handle_pubsub_feed_iq_event(xmpp_stanza_t *stanza)
             const ::xmpp::StanzaView pubsub_feed = view.child("pubsub", "http://jabber.org/protocol/pubsub");
             if (pubsub_feed.valid() && id && type && weechat_strcasecmp(type, "result") == 0)
             {
+                // XEP-0449: sticker-pack fetch result (list/show/import).
+                if (auto sp_it = account.sticker_pack_fetches.find(id);
+                    sp_it != account.sticker_pack_fetches.end())
+                {
+                    auto sp_ctx = sp_it->second;
+                    account.sticker_pack_fetches.erase(sp_it);
+                    handled = true;
+                    handle_sticker_pack_fetch_result(
+                        account, sp_ctx.jid, sp_ctx.item_id,
+                        sp_ctx.import_after_fetch, sp_ctx.buffer, pubsub_feed);
+                    return handled;
+                }
                 // Clean up successful publish tracking and trigger a re-fetch so the
                 // comments/blog buffer updates immediately (server echoed <publish> back).
                 trigger_publish_refetch(id);

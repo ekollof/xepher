@@ -49,6 +49,7 @@
 #include "xmpp/message_media.hh"
 #include "xmpp/message_aesgcm.hh"
 #include "xmpp/message_sticker_emoji.hh"
+#include "xmpp/sticker_pack.hh"
 #include "xmpp/message_bob.hh"
 #include "xmpp/message_mentions.hh"
 #include "xmpp/message_moved.hh"
@@ -69,7 +70,6 @@
 #include "weechat/line_store.hh"
 #include "weechat/runtime_port.hh"
 #include "weechat_stub.hh"
-
 // ── stdlib ────────────────────────────────────────────────────────────────────
 #include <cstring>
 #include <ctime>
@@ -4950,5 +4950,89 @@ TEST_CASE("reserved nick disco parse and voice request form parse")
     REQUIRE(req.has_value());
     CHECK(req->jid == "hag66@shakespeare.lit/pda");
     CHECK(req->roomnick == "thirdwitch");
+}
+
+TEST_CASE("XEP-0449 sticker pack parse and rebuild")
+{
+    unit_strophe_env env;
+    REQUIRE(env.ctx != nullptr);
+
+    xmpp_stanza_t *item = xmpp_stanza_new_from_string(
+        env.ctx,
+        "<item id='EpRv28DHHzFrE4zd+xaNpVb4'>"
+        "<pack xmlns='urn:xmpp:stickers:0'>"
+        "<name>Marsey the Cat</name>"
+        "<summary>Be cute or be cynical.</summary>"
+        "<item>"
+        "<file xmlns='urn:xmpp:file:metadata:0'>"
+        "<media-type>image/png</media-type>"
+        "<desc>👍</desc>"
+        "<size>71045</size>"
+        "<dimensions>512x512</dimensions>"
+        "<hash xmlns='urn:xmpp:hashes:2' algo='sha-256'>"
+        "0AdP8lJOWJrugSKOIAqfEKqFatIpG5JBCjjxY253ojQ=</hash>"
+        "</file>"
+        "<sources xmlns='urn:xmpp:sfs:0'>"
+        "<url-data xmlns='http://jabber.org/protocol/url-data' "
+        "target='https://download.montague.lit/sticker.png'/>"
+        "</sources>"
+        "<suggest>+1</suggest>"
+        "</item>"
+        "<hash xmlns='urn:xmpp:hashes:2' algo='sha-256'>"
+        "EpRv28DHHzFrE4zd+xaNpVb4jbu4s74XtioExNjQzZ0=</hash>"
+        "</pack></item>");
+    REQUIRE(item != nullptr);
+
+    auto pack = xmpp::parse_sticker_pack(xmpp::StanzaView(item));
+    xmpp_stanza_release(item);
+    REQUIRE(pack.has_value());
+    CHECK(pack->id == "EpRv28DHHzFrE4zd+xaNpVb4");
+    CHECK(pack->name == "Marsey the Cat");
+    CHECK(pack->summary == "Be cute or be cynical.");
+    CHECK(!pack->restricted);
+    CHECK(pack->hash_value == "EpRv28DHHzFrE4zd+xaNpVb4jbu4s74XtioExNjQzZ0=");
+    REQUIRE(pack->items.size() == 1);
+    const auto &it = pack->items.front();
+    CHECK(it.desc == "👍");
+    CHECK(it.media_type == "image/png");
+    CHECK(it.size == 71045);
+    CHECK(it.width == 512);
+    CHECK(it.height == 512);
+    CHECK(it.suggest == "+1");
+    REQUIRE(it.hashes.size() == 1);
+    CHECK(it.hashes.front().first == "sha-256");
+    REQUIRE(it.sources.size() == 1);
+    CHECK(it.sources.front() ==
+          "https://download.montague.lit/sticker.png");
+
+    // Rebuild round-trip: builder emits the same shape for import.
+    auto spec = xmpp::make_pack_spec(*pack);
+    const std::string xml = stanza_to_xml(env.ctx, spec.build(env.ctx).get());
+    CHECK(xml.contains("<pack xmlns=\"urn:xmpp:stickers:0\">"));
+    CHECK(xml.contains("<name>Marsey the Cat</name>"));
+    CHECK(xml.contains("<desc>👍</desc>"));
+    CHECK(xml.contains("<suggest>+1</suggest>"));
+    CHECK(xml.contains("target=\"https://download.montague.lit/sticker.png\""));
+    CHECK(xml.contains(
+        "<hash algo=\"sha-256\" xmlns=\"urn:xmpp:hashes:2\">"
+        "EpRv28DHHzFrE4zd+xaNpVb4jbu4s74XtioExNjQzZ0=</hash>"));
+
+    // Restricted packs parse with the flag set (import refuses them).
+    xmpp_stanza_t *ritem = xmpp_stanza_new_from_string(
+        env.ctx,
+        "<item id='abc'><pack xmlns='urn:xmpp:stickers:0'>"
+        "<name>Secret</name><restricted/></pack></item>");
+    REQUIRE(ritem != nullptr);
+    auto rpack = xmpp::parse_sticker_pack(xmpp::StanzaView(ritem));
+    xmpp_stanza_release(ritem);
+    REQUIRE(rpack.has_value());
+    CHECK(rpack->restricted);
+
+    // Non-pack items do not parse.
+    xmpp_stanza_t *other = xmpp_stanza_new_from_string(
+        env.ctx, "<item id='x'><entry/></item>");
+    REQUIRE(other != nullptr);
+    CHECK(!xmpp::parse_sticker_pack(xmpp::StanzaView(other)).has_value());
+    xmpp_stanza_release(other);
 }
 

@@ -40,6 +40,10 @@ namespace stanza {
                 struct mt : virtual public spec { mt(std::string_view vv) : spec("media-type") { text(vv); } } mt_el(v);
                 child(mt_el); return *this;
             }
+            file& desc(std::string_view v) {
+                struct d_el : virtual public spec { d_el(std::string_view vv) : spec("desc") { text(vv); } } d_el2(v);
+                child(d_el2); return *this;
+            }
             file& name(std::string_view v) {
                 struct nm : virtual public spec { nm(std::string_view vv) : spec("name") { text(vv); } } nm_el(v);
                 child(nm_el); return *this;

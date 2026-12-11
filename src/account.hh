@@ -399,6 +399,16 @@ namespace weechat
         };
         std::unordered_map<std::string, pubsub_fetch_info> pubsub_fetch_ids;
 
+        // XEP-0449: pending sticker-pack pubsub fetches (browse/import).
+        // Maps IQ id → fetch context.
+        struct sticker_pack_fetch_info {
+            std::string              jid;
+            std::string              item_id; // empty = list whole node
+            bool                     import_after_fetch = false;
+            struct t_gui_buffer     *buffer = nullptr;
+        };
+        std::unordered_map<std::string, sticker_pack_fetch_info> sticker_pack_fetches;
+
         // XEP-0442: Pubsub MAM — set of pubsub service JIDs known to support urn:xmpp:mam:2.
         // Populated by the disco#info handler when a pubsub service advertises the MAM feature.
         std::unordered_set<std::string> pubsub_mam_services;

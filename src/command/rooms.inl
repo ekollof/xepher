@@ -489,3 +489,90 @@ int command__sticker(const void *pointer, void *data,
     return upload_command_impl(pointer, data, buffer, argc, argv, argv_eol, true);
 }
 
+// XEP-0449 sticker packs (PEP node urn:xmpp:stickers:0):
+//   /stickerpack list [jid]          list packs at jid (default: own JID)
+//   /stickerpack show <jid> <id>     show one pack's stickers
+//   /stickerpack import <jid> <id>   copy pack to own PEP node (id preserved)
+int command__stickerpack(const void *pointer, void *data,
+                         t_gui_buffer *buffer, int argc,
+                         char **argv, char **argv_eol)
+{
+    (void) pointer;
+    (void) data;
+    (void) argv_eol;
+
+    weechat::account *ptr_account = nullptr;
+    weechat::channel *ptr_channel = nullptr;
+
+    buffer__get_account_and_channel(buffer, &ptr_account, &ptr_channel);
+
+    if (!ptr_account)
+        return WEECHAT_RC_ERROR;
+
+    auto ui = weechat::UiPort::for_buffer(buffer);
+
+    if (!ptr_account->connected())
+    {
+        ui->printf_error(fmt::format(
+            "{}: you are not connected to server", WEECHAT_XMPP_PLUGIN_NAME));
+        return WEECHAT_RC_OK;
+    }
+
+    const std::string sub = argc >= 2 ? argv[1] : "";
+    const bool is_list   = sub == "list" || sub.empty();
+    const bool is_show   = sub == "show";
+    const bool is_import = sub == "import";
+    if (!is_list && !is_show && !is_import)
+    {
+        ui->printf_error(fmt::format(
+            "{}: usage: /stickerpack list [jid] | show <jid> <item-id> | "
+            "import <jid> <item-id>",
+            WEECHAT_XMPP_PLUGIN_NAME));
+        return WEECHAT_RC_OK;
+    }
+
+    std::string target_jid;
+    std::string item_id;
+    if (is_list)
+    {
+        target_jid = argc >= 3 ? ::jid(nullptr, std::string(argv[2])).bare
+                                : ::jid(nullptr, ptr_account->jid()).bare;
+    }
+    else
+    {
+        if (argc < 4)
+        {
+            ui->printf_error(fmt::format(
+                "{}: usage: /stickerpack {} <jid> <item-id>",
+                WEECHAT_XMPP_PLUGIN_NAME, sub));
+            return WEECHAT_RC_OK;
+        }
+        target_jid = ::jid(nullptr, std::string(argv[2])).bare;
+        item_id    = argv[3];
+    }
+    if (target_jid.empty())
+    {
+        ui->printf_error(fmt::format(
+            "{}: /stickerpack: empty target JID", WEECHAT_XMPP_PLUGIN_NAME));
+        return WEECHAT_RC_OK;
+    }
+
+    const std::string uid = stanza::uuid(ptr_account->context);
+    auto fetch_item = stanza::xep0060::item().id(item_id);
+    auto items = stanza::xep0060::items("urn:xmpp:stickers:0");
+    if (!item_id.empty())
+        items.item(fetch_item);
+    auto pubsub = stanza::xep0060::pubsub().items(items);
+
+    ptr_account->sticker_pack_fetches[uid] = {
+        target_jid, item_id, is_import, buffer};
+    auto iq = stanza::iq()
+        .type("get")
+        .id(uid)
+        .from(ptr_account->jid())
+        .to(target_jid)
+        .pubsub(pubsub);
+    ptr_account->connection.send(iq.build(ptr_account->context).get());
+    return WEECHAT_RC_OK;
+}
+

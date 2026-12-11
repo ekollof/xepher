@@ -638,6 +638,20 @@ void command__init()
         weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /sticker");
 
     hook = weechat_hook_command(
+        "stickerpack",
+        N_("browse or import sticker packs (XEP-0449)"),
+        N_("list [jid] | show <jid> <item-id> | import <jid> <item-id>"),
+        N_("Sticker packs live on PEP node urn:xmpp:stickers:0.\n\n"
+           "Examples:\n"
+           "  /stickerpack list\n"
+           "  /stickerpack list romeo@montague.lit\n"
+           "  /stickerpack show romeo@montague.lit EpRv28DHHzFrE4zd+xaNpVb4\n"
+           "  /stickerpack import romeo@montague.lit EpRv28DHHzFrE4zd+xaNpVb4"),
+        nullptr, &command__stickerpack, nullptr, nullptr);
+    if (!hook)
+        weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /stickerpack");
+
+    hook = weechat_hook_command(
         "whois",
         N_("get vCard information about an XMPP user (XEP-0054)"),
         N_("[<jid>]"),
