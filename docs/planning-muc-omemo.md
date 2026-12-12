@@ -231,15 +231,39 @@ plus a temporary poller script (unloaded and deleted afterwards).
 - [x] **MAM plaintext cache** — `mam_andrath.db` `omemo_plaintext` contains
   `the-dirty-dozen@conference.hackerheaven.org:53f3efbb-…` (`tools/dump_mam_db`),
   so the cache-first replay path has its input.
-- [ ] **Inter-client decrypt** — NOT verified: the only other occupant (loes,
-  Conversations) was asleep; the test was halted at maintainer instruction after
-  the single test message. Pending confirmation that the stanza decrypted in
-  Conversations.
-- [ ] **Anonymous/semi-anonymous refusal (live)** — still pending (no fully
-  anonymous room among current memberships; semi-anon-as-non-moderator case
-  untested live). Code path unchanged.
+- [ ] **Inter-client decrypt (Conversations)** — NOT verified: the only other
+  occupant (loes, Conversations) was asleep; the test was halted at maintainer
+  instruction after the single test message. Pending confirmation that the
+  stanza decrypted in Conversations. (Xepher↔Xepher decrypt verified in the
+  bot session below.)
+- [x] **Anonymous/semi-anonymous refusal (live)** — semi-anonymous room refused
+  with the §5.8 error; semi-anon-as-non-moderator refusal also observed
+  (`OMEMO requires real JIDs visible for all online occupants`).
 - [ ] **Mixed devicelist / missing keys (live)** — untested live; code fails the
   whole send with the recipient list (§3.2).
+
+### Bot session — 2026-12-12 (sandbox room, xepher↔xepher)
+
+Second xepher instance (headless, throwaway account `xephertest@deimos…`,
+unregistered afterwards) joined `xmpp-sandbox@conference.hackerheaven.org`:
+
+- [x] **Inter-client decrypt both directions** — main→bot and bot→main
+  encrypted groupchat messages decrypted and displayed (`🔒` lines in both
+  sandbox logs; matching `omemo_plaintext` cache entries on the main side).
+- [x] **Bootstrap both sides** — devicelist + bundle fetches exchanged;
+  BTBV notes and pending-state handling observed.
+- [x] **Own-message visibility (bug found + fixed)** — live testing exposed
+  that own MUC-OMEMO messages were invisible: `send_message` printed the
+  local echo only for PMs, and the live reflection is discarded as an
+  own-device self-copy. Fixed by printing a MUC local echo for OMEMO sends
+  (occupant prefix, pending glyph, `id_` tag for receipt updates); verified
+  in the sandbox buffer log after plugin reload.
+- Sandbox room restored afterwards (plain transport, semi-anonymous);
+  bot account unregistered; all test scaffolding removed.
+
+Still pending: Conversations/Gajim decrypt confirmation, mixed-devicelist
+failure (live), MAM replay after reconnect (cache input verified, replay
+itself not exercised against a fresh history fetch).
 
 Observation: the sent header contained duplicate transport keys for the sender's
 secondary devices (the recipient loop encrypts own non-current devices, then the
