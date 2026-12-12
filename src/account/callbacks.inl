@@ -452,12 +452,13 @@ int weechat::account::upload_fd_cb(const void *pointer, void *data, int fd)
     // that serves cipher "garbage" for ESFS cases.
     std::string data_url = ctx->get_url;
     std::string visible_link = data_url;
-    if (ctx->encrypted && !ctx->esfs_aesgcm_fragment.empty())
+    // XEP-0454 §3: only HTTPS URLs may be converted to aesgcm:// — an
+    // http:// upload keeps its plain link (the ESFS <encrypted> metadata
+    // still carries the key for SFS-aware receivers).
+    if (ctx->encrypted && !ctx->esfs_aesgcm_fragment.empty()
+        && visible_link.starts_with("https://"))
     {
-        if (visible_link.starts_with("https://"))
-            visible_link = "aesgcm://" + visible_link.substr(8);
-        else if (visible_link.starts_with("http://"))
-            visible_link = "aesgcm://" + visible_link.substr(7);
+        visible_link = "aesgcm://" + visible_link.substr(8);
         visible_link += '#';
         visible_link += ctx->esfs_aesgcm_fragment;
     }

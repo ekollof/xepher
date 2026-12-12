@@ -688,9 +688,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0454.html' />
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.1.0</xmpp:version>
-        <xmpp:note xml:lang='en'>OMEMO Media sharing — receive path parses strict aesgcm:// body URLs (converse.js and similar) into ESFS download/decrypt + LMDB cache and icat preview for images; send path already emits aesgcm:// visible links for OMEMO uploads.</xmpp:note>
+        <xmpp:note xml:lang='en'>OMEMO Media sharing - receive: strict aesgcm:// body parser (§5, incl. optional §4 data:image/jpeg thumbnail line validation) into ESFS download/decrypt + LMDB cache and icat preview for images; aesgcm:// URLs are never linkified or fetched as plain links (§7); send: OMEMO/ESFS uploads over HTTPS are emitted as aesgcm:// visible links with IV+key hex fragment (§3; http:// uploads are not converted, per the §3 MUST NOT), alongside full XEP-0448 metadata. Generating a §4 thumbnail data-URI on send is MAY-optional and not implemented.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
