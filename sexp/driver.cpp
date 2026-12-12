@@ -7,6 +7,25 @@
 #include "xmpp/node.hh"
 #include "strophe_compat.hh"
 
+#include <FlexLexer.h>
+
+// The flex C++ skeleton calls yyFlexLexer::yyread() but only defines it in
+// libflpic's FlexLexer.cc, which we do not link (and some distros don't ship).
+// Provide it here, mirroring LexerInput. Weak so a strong definition from
+// libflpic or a newer flex skeleton wins if one is ever linked.
+#if defined(__clang__) || defined(__GNUC__)
+__attribute__((weak))
+#endif
+int yyFlexLexer::yyread(char *buf, size_t max_size)
+{
+    if (yyin.eof() || yyin.fail())
+        return 0;
+    yyin.read(buf, static_cast<std::streamsize>(max_size));
+    if (yyin.bad())
+        return -1;
+    return static_cast<int>(yyin.gcount());
+}
+
 sexp::driver::~driver()
 {
     delete(scanner);
