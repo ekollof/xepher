@@ -709,7 +709,11 @@ xmpp_stanza_t *weechat::xmpp::omemo::encode_muc(weechat::account *account,
             {
                 const auto trust = load_tofu_trust(*this, recipient_jid, *remote_device_id);
                 if (trust && *trust != omemo_trust::VERIFIED && *trust != omemo_trust::BLIND)
+                {
+                    XDEBUG("omemo encode_muc: skipping device {}/{} (trust={})",
+                           recipient_jid, *remote_device_id, static_cast<int>(*trust));
                     continue;
+                }
             }
 
             if (failed_session_bootstrap.contains({std::string(recipient_jid), *remote_device_id}))

@@ -494,6 +494,47 @@ void weechat::connection::handle_pubsub_pep_event(xmpp_stanza_t *stanza, std::st
                     XDEBUG("OMEMO PEP push: applying axolotl.devicelist from {}", owner);
                     account.omemo.handle_axolotl_devicelist(
                         &account, owner.c_str(), items.raw());
+
+                    // XEP-0384 §4.3: if a sibling client clobbered our own
+                    // devicelist, re-announce the merged list immediately.
+                    // (The IQ-fetch path in iq_omemo_pubsub_handler does the
+                    // same; handle_axolotl_devicelist only fixes the cache.)
+                    const std::string own_bare = ::jid(nullptr, std::string(own_jid_str)).bare;
+                    if (!own_bare.empty() && owner == own_bare)
+                    {
+                        bool found_self = false;
+                        const ::xmpp::StanzaView item = items.child("item");
+                        const ::xmpp::StanzaView list = item.valid()
+                            ? item.child("list", "eu.siacs.conversations.axolotl")
+                            : ::xmpp::StanzaView{};
+                        if (list.valid())
+                        {
+                            for (const ::xmpp::StanzaView device : list)
+                            {
+                                const char *name = device.name().data();
+                                if (!name || weechat_strcasecmp(name, "device") != 0)
+                                    continue;
+                                const std::string did = device.attr_string("id");
+                                const auto parsed_did = parse_omemo_device_id(did);
+                                if (parsed_did && *parsed_did == account.omemo.device_id)
+                                {
+                                    found_self = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (!found_self)
+                        {
+                            weechat::UiPort::for_buffer(account.buffer)->printf_network(
+                                fmt::format(
+                                    "omemo: our device {} missing from server legacy "
+                                    "devicelist — re-publishing",
+                                    account.omemo.device_id));
+                            auto dl_stanza = account.get_devicelist();
+                            if (dl_stanza)
+                                account.connection.send(dl_stanza.get());
+                        }
+                    }
                 }
             }
             return;
