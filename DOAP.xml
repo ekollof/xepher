@@ -498,7 +498,7 @@
         <xmpp:version>1.1</xmpp:version>
         <xmpp:note
                     xml:lang='en'
-                >Bits of Binary — receive: XHTML-IM cid refs and inline &lt;data xmlns='urn:xmpp:bob'/&gt;, IQ-fetch, local cache, weechat-icat display (Movim sticker interop); send: small plaintext images (≤8 KiB) via /upload as BoB + XHTML-IM with sha1 cid hosting and IQ-get responses; advertises urn:xmpp:bob in caps/disco; OMEMO outbound BoB intentionally not implemented (no wire convention for BoB inside OMEMO body encryption; encrypted sending uses ESFS, XEP-0448)</xmpp:note>
+                >Bits of Binary — receive: XHTML-IM cid refs and inline &lt;data xmlns='urn:xmpp:bob'/&gt;, IQ-fetch, local cache, weechat-icat display (Movim sticker interop); send: small plaintext images (≤8 KiB) via /upload as BoB + XHTML-IM with sha1 cid hosting and IQ-get responses; advertises urn:xmpp:bob in caps/disco. Client role otherwise complete except OMEMO outbound BoB: legacy axolotl OMEMO encrypts only the body text — there is no inner-stanza container for a &lt;data/&gt; element (SCE encapsulation is OMEMO:2-only, unsupported by design) and no deployed client convention exists (Gajim/Conversations send encrypted media via XEP-0448 ESFS instead), so encrypted BoB sends are intentionally omitted</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
