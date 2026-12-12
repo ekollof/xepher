@@ -1804,7 +1804,7 @@ Legend: ✅ complete or production-usable · ⚡ experimental / partial
 - ✅ XEP-0437: Room Activity Indicators (Deferred — subscribe via `<rai xmlns='urn:xmpp:rai:0'/>` presence to own bare JID on connect; incoming `<activity>` notifications displayed in account buffer)
 - ✅ XEP-0446: File Metadata Element (image dimensions sent with uploads)
 - ✅ XEP-0447: Stateless File Sharing (inline previews for Conversations/Dino/Gajim)
- - ⚡ XEP-0231: Bits of Binary (Experimental — receive: inline `<data xmlns='urn:xmpp:bob'/>` and XHTML-IM `cid:…@bob.xmpp.org` image refs; IQ-fetch uncached payloads; local cache + weechat-icat; send: plaintext `/upload` of images ≤8 KiB as BoB + XHTML-IM with sha1 cid, inline data ≤1 KiB, IQ-get hosting; `urn:xmpp:bob` in caps; OMEMO outbound BoB not implemented)
+ - ⚡ XEP-0231: Bits of Binary (Experimental — receive: inline `<data xmlns='urn:xmpp:bob'/>` and XHTML-IM `cid:…@bob.xmpp.org` image refs; IQ-fetch uncached payloads; local cache + weechat-icat; send: plaintext `/upload` of images ≤8 KiB as BoB + XHTML-IM with sha1 cid, inline data ≤1 KiB, IQ-get hosting; `urn:xmpp:bob` in caps; encrypted sends use XEP-0448 ESFS instead of BoB-in-OMEMO — no such convention exists and neither spec requires it)
  - ⚡ XEP-0449: Stickers (Experimental — receive: `<sticker xmlns='urn:xmpp:stickers:0'/>` with SFS images; inline via weechat-icat; pack browse/import/create/send via `/stickerpack`, incl. §4.6 `xmpp:` pack URIs for show/import)
  - ⚡ XEP-0514: Emoji Markup (Experimental — receive: custom emoji spans in XEP-0394 markup resolved against sibling SFS/SIMS hashes; inline via weechat-icat)
 - ✅ XEP-0490: Message Displayed Synchronization
