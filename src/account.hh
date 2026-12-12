@@ -839,6 +839,9 @@ namespace weechat
             return -1;
         }
         void send_bookmarks();
+        // XEP-0049/XEP-0048: mirror the bookmark list into private XML
+        // storage for servers/clients without PEP bookmarks.
+        void send_legacy_bookmarks();
         void retract_bookmark(std::string_view jid);
         
         // Capability cache methods (XEP-0115)

@@ -101,9 +101,9 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0049.html' />
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.2</xmpp:version>
-        <xmpp:note xml:lang='en'>Private XML Storage (for bookmarks)</xmpp:note>
+        <xmpp:note xml:lang='en'>Private XML Storage - get storage:bookmarks on connect (legacy XEP-0048 bookmarks, merged with the XEP-0402 PEP copy) and set it as a dual-write mirror of the PEP bookmark list on every bookmark publish/retract (including clearing it when the list empties), for servers without PEP bookmarks and legacy clients.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 

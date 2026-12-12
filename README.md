@@ -1759,7 +1759,7 @@ Legend: ✅ complete or production-usable · ⚡ experimental / partial
 
 - ✅ XEP-0004: Data Forms (interactive editor for Ad-Hoc Commands, MUC room configuration/registration, and account registration; all core field types, defaults, required fields, and result tables)
 - ✅ XEP-0048: Bookmark Storage (Private XML)
-- ✅ XEP-0049: Private XML Storage
+- ✅ XEP-0049: Private XML Storage (legacy bookmark get at connect + set dual-write mirroring the PEP bookmark list)
 - ✅ XEP-0050: Ad-Hoc Commands
 - ✅ XEP-0059: Result Set Management (MAM paging)
 - ✅ XEP-0066: Out of Band Data

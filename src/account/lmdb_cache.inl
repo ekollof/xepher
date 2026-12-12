@@ -1187,10 +1187,14 @@ void weechat::account::send_bookmarks()
     // access model.  PEP nodes are inherently owner-only, so the access model
     // precondition adds no security and only risks breaking compatibility.
     //
-    // If there are no bookmarks, skip the IQ entirely — XEP-0060 §7.1 requires
-    // at least one <item> in a publish request; an empty <publish> is invalid.
+    // If there are no bookmarks, skip the PEP publish entirely — XEP-0060
+    // §7.1 requires at least one <item> in a publish request; an empty
+    // <publish> is invalid. The legacy private-XML copy is still cleared.
     if (bookmarks.empty())
+    {
+        send_legacy_bookmarks();
         return;
+    }
 
     // <iq type='set' id='...'>
     //   <pubsub xmlns='http://jabber.org/protocol/pubsub'>
@@ -1241,6 +1245,49 @@ void weechat::account::send_bookmarks()
     static_cast<stanza::xep0060::iq&>(iq_s)
         .pubsub(stanza::xep0060::pubsub().publish(publish_el));
     connection.send(iq_s.build(context).get());
+
+    // XEP-0049: dual-write the same list to legacy private XML storage.
+    send_legacy_bookmarks();
+}
+
+void weechat::account::send_legacy_bookmarks()
+{
+    // XEP-0049/XEP-0048: write the full bookmark list to private XML
+    // storage so servers without PEP bookmarks (older ejabberd) and
+    // legacy clients see the same data as the PEP copy. Fire-and-forget
+    // like the PEP publish; servers without private storage error the IQ.
+    // An empty list writes an empty <storage/>, clearing the legacy copy
+    // (the PEP side uses retract for that case).
+    //   <iq type='set'><query xmlns='jabber:iq:private'>
+    //     <storage xmlns='storage:bookmarks'>
+    //       <conference jid='...' autojoin='true' name='...'><nick>..</nick></conference>
+    //     </storage>
+    //   </query></iq>
+    struct conference_spec : stanza::spec {
+        explicit conference_spec(const weechat::account::bookmark_item &bm) : spec("conference") {
+            attr("jid", bm.jid);
+            if (!bm.name.empty())  attr("name", bm.name);
+            if (bm.autojoin)       attr("autojoin", "true");
+            if (!bm.nick.empty()) {
+                struct nick_spec : stanza::spec {
+                    nick_spec(std::string_view s) : spec("nick") { text(s); }
+                } nick_ch(bm.nick);
+                child(nick_ch);
+            }
+        }
+    };
+
+    stanza::xep0049::storage storage_el;
+    for (const auto& [_, bookmark] : bookmarks)
+    {
+        conference_spec conf_ch(bookmark);
+        storage_el.child(conf_ch);
+    }
+
+    auto iq_s = stanza::iq().type("set").id(stanza::uuid(context));
+    static_cast<stanza::xep0049::iq&>(iq_s)
+        .query(stanza::xep0049::query().bookmarks(storage_el));
+    connection.send(iq_s.build(context).get());
 }
 
 // XEP-0402 §3.5: Remove a bookmark via PubSub <retract> with notify='true'.
@@ -1255,6 +1302,10 @@ void weechat::account::retract_bookmark(std::string_view jid_sv)
     static_cast<stanza::xep0060::iq&>(iq_s)
         .pubsub(stanza::xep0060::pubsub().retract(retract_el));
     connection.send(iq_s.build(context).get());
+
+    // XEP-0049: rewrite the legacy private-XML copy without the retracted
+    // bookmark (caller has already erased it from the map).
+    send_legacy_bookmarks();
 }
 
 // Capability cache implementation (XEP-0115)
