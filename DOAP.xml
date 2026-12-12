@@ -494,11 +494,11 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0231.html' />
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.1</xmpp:version>
         <xmpp:note
                     xml:lang='en'
-                >Bits of Binary — receive: XHTML-IM cid refs and inline &lt;data xmlns='urn:xmpp:bob'/&gt;, IQ-fetch, local cache, weechat-icat display (Movim sticker interop); send: small plaintext images (≤8 KiB) via /upload as BoB + XHTML-IM with sha1 cid hosting and IQ-get responses; advertises urn:xmpp:bob in caps/disco. Client role otherwise complete except OMEMO outbound BoB: legacy axolotl OMEMO encrypts only the body text — there is no inner-stanza container for a &lt;data/&gt; element (SCE encapsulation is OMEMO:2-only, unsupported by design) and no deployed client convention exists (Gajim/Conversations send encrypted media via XEP-0448 ESFS instead), so encrypted BoB sends are intentionally omitted</xmpp:note>
+                >Bits of Binary — receive: XHTML-IM cid refs and inline &lt;data xmlns='urn:xmpp:bob'/&gt;, IQ-fetch, local cache, weechat-icat display (Movim sticker interop); send: small plaintext images (≤8 KiB) via /upload as BoB + XHTML-IM with sha1 cid hosting and IQ-get responses; advertises urn:xmpp:bob in caps/disco. Encrypted sends use XEP-0448 ESFS (/upload on OMEMO channels) instead of BoB-in-OMEMO: legacy axolotl OMEMO encrypts only the body text — there is no inner-stanza container for a &lt;data/&gt; element (SCE encapsulation is OMEMO:2-only, unsupported by design) and no deployed client convention exists (Gajim/Conversations send encrypted media via XEP-0448 ESFS instead); neither XEP-0231 nor XEP-0384 requires BoB inside OMEMO, so the client role is complete. BoB siblings on OMEMO-carrying stanzas are received via the same plaintext paths</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
