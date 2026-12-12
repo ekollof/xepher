@@ -2015,6 +2015,42 @@ int weechat::channel::send_message(std::string_view to, std::string_view body, b
                 weechat::format_self_pm_line(prefix, body_str, weechat::k_glyph_pending, encrypted));
         }
     }
+    else if (type == weechat::channel::chat_type::MUC
+             && transport == weechat::channel::transport::OMEMO)
+    {
+        // MUC OMEMO own messages have no local echo above (PM-only), and
+        // the live server reflection is discarded in message_handler as
+        // an own-device self-copy — print the local echo here, mirroring
+        // the groupchat reflection format (occupant prefix + status
+        // prefix). The id_ tag lets receipt handling update the pending
+        // glyph via the line store.
+        const std::string_view nick = own_nick();
+        std::string prefix;
+        if (auto *occ_user = user::search(&account, fmt::format("{}/{}", id, nick)))
+        {
+            if (!occ_user->profile.avatar_rendered.empty())
+                prefix = occ_user->profile.avatar_rendered + " ";
+        }
+        prefix += user::as_prefix_raw(nick);
+        const bool is_action = weechat_string_match(body_str.c_str(), "/me *", 0);
+        std::string tag = fmt::format("xmpp_message,message,{}notify_none,self_msg,log1,id_{}",
+            is_action ? "action," : "", saved_id);
+        if (is_action)
+        {
+            const std::string action_prefix = fmt::format(
+                "{}{}",
+                weechat::RuntimePort::default_runtime().prefix("action"),
+                prefix);
+            weechat::UiPort::for_buffer(buffer)->printf_date_tags(0, tag.c_str(),
+                weechat::format_self_pm_line(
+                    action_prefix, body_str.substr(4), weechat::k_glyph_pending, true));
+        }
+        else
+        {
+            weechat::UiPort::for_buffer(buffer)->printf_date_tags(0, tag.c_str(),
+                weechat::format_self_pm_line(prefix, body_str, weechat::k_glyph_pending, true));
+        }
+    }
 
     return WEECHAT_RC_OK;
 }
