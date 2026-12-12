@@ -529,8 +529,8 @@ int command__stickerpack(const void *pointer, void *data,
         && !is_delete)
     {
         ui->printf_error(fmt::format(
-            "{}: usage: /stickerpack list [jid] | show <jid> <item-id> | "
-            "import <jid> <item-id> | create <dir> <name> [summary] | "
+            "{}: usage: /stickerpack list [jid] | show <jid> <item-id>|<xmpp: pack URI> | "
+            "import <jid> <item-id>|<xmpp: pack URI> | create <dir> <name> [summary] | "
             "send <jid> <item-id> <n> | delete <item-id>",
             WEECHAT_XMPP_PLUGIN_NAME));
         return WEECHAT_RC_OK;
@@ -689,15 +689,36 @@ int command__stickerpack(const void *pointer, void *data,
     }
     else
     {
-        if (argc < 4)
+        // XEP-0449 §4.6: show/import also accept a shared pack URI
+        // (xmpp:jid?pubsub;action=retrieve;node=urn:xmpp:stickers:0;item=<id>).
+        const std::string_view arg2(argv[2]);
+        if (!is_send && arg2.starts_with("xmpp:"))
+        {
+            if (auto pack_uri = ::xmpp::parse_sticker_pack_uri(arg2))
+            {
+                target_jid = std::move(pack_uri->jid);
+                item_id = std::move(pack_uri->item_id);
+            }
+            else
+            {
+                ui->printf_error(fmt::format(
+                    "{}: usage: /stickerpack {} <jid> <item-id> | <xmpp: pack URI>",
+                    WEECHAT_XMPP_PLUGIN_NAME, sub));
+                return WEECHAT_RC_OK;
+            }
+        }
+        else if (argc < 4)
         {
             ui->printf_error(fmt::format(
                 "{}: usage: /stickerpack {} <jid> <item-id>",
                 WEECHAT_XMPP_PLUGIN_NAME, sub));
             return WEECHAT_RC_OK;
         }
-        target_jid = ::jid(nullptr, std::string(argv[2])).bare;
-        item_id    = argv[3];
+        else
+        {
+            target_jid = ::jid(nullptr, std::string(argv[2])).bare;
+            item_id = argv[3];
+        }
     }
     if (target_jid.empty())
     {

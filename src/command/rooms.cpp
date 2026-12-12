@@ -43,6 +43,7 @@
 #include "xmpp/message_bob.hh"
 #include "xmpp/iq_upload.hh"
 #include "xmpp/server_capability_map.hh"
+#include "xmpp/sticker_pack_uri.hh"
 #include "util.hh"
 
 #define MAM_DEFAULT_DAYS 2

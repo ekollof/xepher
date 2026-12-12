@@ -677,7 +677,7 @@ void command__init()
     hook = weechat_hook_command(
         "stickerpack",
         N_("browse or import sticker packs (XEP-0449)"),
-        N_("list [jid] | show <jid> <item-id> | import <jid> <item-id> | create <dir> <name> [summary] | send <jid> <item-id> <n> | delete <item-id>"),
+        N_("list [jid] | show <jid> <item-id>|<xmpp: pack URI> | import <jid> <item-id>|<xmpp: pack URI> | create <dir> <name> [summary] | send <jid> <item-id> <n> | delete <item-id>"),
         N_("Sticker packs live on PEP node urn:xmpp:stickers:0.\n\n"
            "create uploads every image in <dir> (icon.png skipped, desc = filename stem\n"
            "or <dir>/descs.tsv override: 'filename<TAB>desc' per line),\n"
@@ -688,6 +688,7 @@ void command__init()
            "  /stickerpack list romeo@montague.lit\n"
            "  /stickerpack show romeo@montague.lit EpRv28DHHzFrE4zd+xaNpVb4\n"
            "  /stickerpack import romeo@montague.lit EpRv28DHHzFrE4zd+xaNpVb4\n"
+           "  /stickerpack import xmpp:romeo@montague.lit?pubsub;action=retrieve;node=urn:xmpp:stickers:0;item=EpRv28DHHzFrE4zd%2BxaNpVb4\n"
            "  /stickerpack create ~/stickers/mochi Mochi Mochi the cat\n"
            "  /stickerpack send romeo@montague.lit EpRv28DHHzFrE4zd+xaNpVb4 1  (in a chat buffer)"),
         nullptr, &command__stickerpack, nullptr, nullptr);

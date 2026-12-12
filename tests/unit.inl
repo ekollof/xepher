@@ -1218,6 +1218,39 @@ TEST_CASE("parse_aesgcm_body_share rejects non-aesgcm bodies")
         "not-a-thumbnail"));
 }
 
+#include "xmpp/sticker_pack_uri.hh"
+
+TEST_CASE("parse_sticker_pack_uri parses the XEP-0449 §4.6 example")
+{
+    const auto uri = xmpp::parse_sticker_pack_uri(
+        "xmpp:romeo@montague.lit?pubsub;action=retrieve;"
+        "node=urn:xmpp:stickers:0;item=EpRv28DHHzFrE4zd%2BxaNpVb4");
+    REQUIRE(uri.has_value());
+    CHECK(uri->jid == "romeo@montague.lit");
+    CHECK(uri->item_id == "EpRv28DHHzFrE4zd+xaNpVb4");
+}
+
+TEST_CASE("parse_sticker_pack_uri rejects malformed pack URIs")
+{
+    // Wrong node.
+    CHECK_FALSE(xmpp::parse_sticker_pack_uri(
+        "xmpp:romeo@montague.lit?pubsub;action=retrieve;"
+        "node=urn:xmpp:avatar:data;item=abc"));
+    // Missing item.
+    CHECK_FALSE(xmpp::parse_sticker_pack_uri(
+        "xmpp:romeo@montague.lit?pubsub;action=retrieve;"
+        "node=urn:xmpp:stickers:0"));
+    // Non-retrieve action.
+    CHECK_FALSE(xmpp::parse_sticker_pack_uri(
+        "xmpp:romeo@montague.lit?pubsub;action=subscribe;"
+        "node=urn:xmpp:stickers:0;item=abc"));
+    // Bad percent escape and missing scheme/query.
+    CHECK_FALSE(xmpp::parse_sticker_pack_uri(
+        "xmpp:romeo@montague.lit?pubsub;node=urn:xmpp:stickers:0;item=%zz"));
+    CHECK_FALSE(xmpp::parse_sticker_pack_uri("romeo@montague.lit"));
+    CHECK_FALSE(xmpp::parse_sticker_pack_uri("xmpp:romeo@montague.lit"));
+}
+
 TEST_CASE("collect_sfs_shares parses plain and encrypted sources")
 {
     unit_strophe_env env;
