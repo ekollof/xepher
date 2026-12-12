@@ -1,6 +1,6 @@
 # Planning: OMEMO Encrypted Multi-User Chats (MUCs)
 
-> Status: **Implementation complete (de78d33) + issue #6 hardening (b1532e6, 3fc6327, 1f7e3cb, 6aa24fd).** Live testing still limited — section 8 checklist not fully executed in production. 147/147 doctests green.
+> Status: **Implementation complete (de78d33) + issue #6 hardening (b1532e6, 3fc6327, 1f7e3cb, 6aa24fd).** Live testing still limited — section 8 partial live pass 2026-12-12 (send path + wire format verified; inter-client decrypt pending). Doctests green.
 
 ---
 
@@ -211,6 +211,40 @@ The `<keys jid='...'>` selection inside decode already supports multiple wrapper
 **Summary after static + build verification**: All *code* for the 8 items is present, guarded, and 27/27 green. The remaining work is **live manual testing in a real WeeChat session with a non-anonymous MUC containing ≥2 other OMEMO users** (plus raw XML log inspection and MAM replay). No further code changes expected for v1 unless live testing reveals issues.
 
 **Recommendation**: User performs the live checklist (with `/set xmpp.look.raw_xml_log on`, `/set xmpp.look.debug on`, and `tools/correlate_omemo_xml.sh` if needed). Report back any wire-format, decrypt, or edge-case surprises.
+
+### Live test session — 2026-12-12 (partial, maintainer-supervised)
+
+Environment: running WeeChat 4.10.5, account `andrath@deimos.hackerheaven.org`
+(Prosody), plugin binary of 2026-12-02. Commands driven via the debug socket
+plus a temporary poller script (unloaded and deleted afterwards).
+
+- [x] **Non-anonymous enable + bootstrap** — `the-dirty-dozen@conference.hackerheaven.org`
+  (`+ipPN`, 2 occupants: andrath + loes). `/omemo` enabled, BTBV note printed,
+  devicelist fetches for loes issued and answered; `/omemo status` showed the
+  channel enabled. No bundle fetches were needed (existing sessions in LMDB).
+- [x] **MUC send path + wire format** — one encrypted groupchat stanza sent
+  (id `53f3efbb-…`, 02:30:21): `<encrypted xmlns='eu.siacs.conversations.axolotl'>`
+  with flat `<key rid>` header entries (9 keys across both recipients' devices —
+  legacy format has no `<keys jid>` wrappers; receivers select by rid per
+  XEP-0384 0.3.0 §4.7), `<payload>`, and the OMEMO_ADVICE placeholder body.
+  Verified in `raw_xml_andrath.log`.
+- [x] **MAM plaintext cache** — `mam_andrath.db` `omemo_plaintext` contains
+  `the-dirty-dozen@conference.hackerheaven.org:53f3efbb-…` (`tools/dump_mam_db`),
+  so the cache-first replay path has its input.
+- [ ] **Inter-client decrypt** — NOT verified: the only other occupant (loes,
+  Conversations) was asleep; the test was halted at maintainer instruction after
+  the single test message. Pending confirmation that the stanza decrypted in
+  Conversations.
+- [ ] **Anonymous/semi-anonymous refusal (live)** — still pending (no fully
+  anonymous room among current memberships; semi-anon-as-non-moderator case
+  untested live). Code path unchanged.
+- [ ] **Mixed devicelist / missing keys (live)** — untested live; code fails the
+  whole send with the recipient list (§3.2).
+
+Observation: the sent header contained duplicate transport keys for the sender's
+secondary devices (the recipient loop encrypts own non-current devices, then the
+own-device loop encrypts them again). Harmless for receivers (rid selection) but
+wasteful — dedupe opportunity in `encode_muc`.
 
 ### Issue #6 follow-up (Jul 2026)
 
