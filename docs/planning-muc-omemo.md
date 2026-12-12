@@ -1,6 +1,6 @@
 # Planning: OMEMO Encrypted Multi-User Chats (MUCs)
 
-> Status: **Implementation complete (de78d33) + issue #6 hardening (b1532e6, 3fc6327, 1f7e3cb, 6aa24fd).** Live testing still limited — section 8 partial live pass 2026-12-12 (send path + wire format verified; inter-client decrypt pending). Doctests green.
+> Status: **Implementation complete (de78d33) + issue #6 hardening (b1532e6, 3fc6327, 1f7e3cb, 6aa24fd).** Live testing: partial live pass 2026-12-12 — send path, wire format, and Xepher↔Xepher decrypt both directions verified in the sandbox session; Conversations/Gajim decrypt confirmation, mixed-devicelist live failure, and MAM replay after reconnect still pending (§8). Doctests green.
 
 ---
 

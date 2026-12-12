@@ -27,7 +27,7 @@ and matching WeeChat development headers; CMake checks their installed version.
 
 | | |
 |---|---|
-| **OMEMO** | Axolotl-namespace E2EE for PMs (MUC experimental); BTBV trust; `/omemo fingerprint` |
+| **OMEMO** | Axolotl-namespace E2EE for PMs and non-anonymous MUCs (live interop checks pending — see planning doc); BTBV trust; `/omemo fingerprint` |
 | **History** | XEP-0313 MAM + LMDB cache across reconnects |
 | **Social** | PubSub microblog (Movim-compatible); optional feed buffers |
 | **Files** | XEP-0363 upload, SFS/ESFS, stickers; image and static video previews via `icat` with left-click to open/play |
@@ -1231,7 +1231,7 @@ If a contact reinstalls their client (same device id, new identity key), the old
 
 | Command | Description |
 |---------|-------------|
-| `/omemo` | Enable OMEMO for the current buffer. Works for both PMs and non-anonymous MUCs (MUC OMEMO support is **experimental and untested** — see planning doc). |
+| `/omemo` | Enable OMEMO for the current buffer. Works for both PMs and non-anonymous MUCs (MUC OMEMO is implemented and sandbox-verified Xepher↔Xepher; Conversations/Gajim decrypt confirmation still pending — see planning doc). |
 | `/omemo check` | Verify OMEMO bundle is published |
 | `/omemo republish` | Republish legacy OMEMO bundle nodes (axolotl namespace) |
 | `/omemo status` | Show device ID and status |
@@ -1245,7 +1245,7 @@ If a contact reinstalls their client (same device id, new identity key), the old
 | `/pgp [keyid\|status\|reset]` | Manage PGP encryption |
 | `/plain` | Disable encryption (use plaintext) |
 
-**MUC OMEMO troubleshooting:** MUC encryption is experimental. Common issues:
+**MUC OMEMO troubleshooting:** MUC encryption is implemented but lightly tested against other clients. Common issues:
 
 - **`no key for our device <id>`** — the sender's client did not include a `<key
   rid='…'>` for your device in the `<keys jid='your@jid'>` wrapper. Ask the sender

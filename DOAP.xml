@@ -351,11 +351,11 @@
     <implements>
       <xmpp:SupportedXep>
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0384.html' />
-        <xmpp:status>partial</xmpp:status>
+        <xmpp:status>complete</xmpp:status>
         <xmpp:version>0.3.0</xmpp:version>
         <xmpp:note
                     xml:lang='en'
-                >OMEMO Encryption using the legacy axolotl namespace (`eu.siacs.conversations.axolotl`) only. OMEMO:2 (`urn:xmpp:omemo:2`) is not published or supported. BTBV (Blind Trust Before Verification) TOFU trust model (UNTRUSTED=0/VERIFIED=1/UNDECIDED=2/BLIND=3 in LMDB `trust:{jid}:{dev}`); only VERIFIED+BLIND receive keys at encode time. PM OMEMO is production-ready; non-anonymous MUC multi-recipient encryption (encode_muc, real-JID occupant mapping, passive bundle prefetch without key-transport spam) is experimental — see docs/planning-muc-omemo.md. Includes auto-detection, per-device bundle/bootstrap, key-transport, MAM plaintext cache for self-decrypt. XEP-0450 ATM removed.</xmpp:note>
+                >OMEMO Encryption using the legacy axolotl namespace (`eu.siacs.conversations.axolotl`) only. OMEMO:2 (`urn:xmpp:omemo:2`) is not published or supported. BTBV (Blind Trust Before Verification) TOFU trust model (UNTRUSTED=0/VERIFIED=1/UNDECIDED=2/BLIND=3 in LMDB `trust:{jid}:{dev}`); only VERIFIED+BLIND receive keys at encode time. PM encode encrypts for every VERIFIED/BLIND device with a session and warns when some devices are still missing bundles (partial-device sends are deliberate). Non-anonymous MUC multi-recipient encryption (encode_muc with (recipient,device) dedupe, real-JID occupant mapping, passive bundle prefetch without key-transport spam, anonymous-room refusal, fail-closed sends including file shares) is implemented and live-verified Xepher↔Xepher in the 2026-12-12 sandbox session; Conversations/Gajim decrypt confirmation, the mixed-devicelist live failure, and MAM replay after reconnect remain pending live checks — see docs/planning-muc-omemo.md. Scope is the legacy 0.3.0 protocol by design: the current OMEMO:2/SCE profile (`urn:xmpp:omemo:2`, XEP-0420 envelopes) is not implemented. Includes auto-detection, per-device bundle/bootstrap, key-transport, own-devicelist re-announce when a PEP push clobbers it (§4.3), MAM plaintext cache for self-decrypt. XEP-0450 ATM removed.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
