@@ -414,8 +414,17 @@ static int ibr_get_result_handler(xmpp_conn_t *conn, xmpp_stanza_t *stanza, void
             for (const std::string_view known : known_fields) {
                 if (cname == known) { is_known = true; break; }
             }
-            // Skip housekeeping elements
-            if (cname == "registered" || cname == "instructions" || cname == "x") continue;
+            // Surface server instructions (flat path; the form path renders
+            // them via the data-form editor), skip other housekeeping.
+            if (cname == "instructions")
+            {
+                const std::string instr = child.text();
+                if (!instr.empty())
+                    weechat::UiPort::for_buffer(st->buffer)->printf_network(
+                        fmt::format("{}: IBR: {}", WEECHAT_XMPP_PLUGIN_NAME, instr));
+                continue;
+            }
+            if (cname == "registered" || cname == "x") continue;
             if (!is_known) {
         weechat::UiPort::for_buffer(st->buffer)->printf_network(fmt::format(fmt::runtime(_("{}: IBR: server requires unknown field <{}/>"
                                  " — registration may fail")), WEECHAT_XMPP_PLUGIN_NAME, cname));
