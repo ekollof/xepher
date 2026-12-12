@@ -682,6 +682,11 @@ xmpp_stanza_t *weechat::xmpp::omemo::encode_muc(weechat::account *account,
     bool added_any_key = false;
     int total_incomplete = 0;
     std::vector<std::string> failed_recipients;  // for better error reporting (plan §3.2)
+    // The caller appends our own JID to the recipient list and the
+    // own-device loop below encrypts for it again (with the current
+    // device included); without this set, our secondary devices got
+    // duplicate <key> elements in the header.
+    std::set<std::pair<std::string, std::uint32_t>> encrypted_devices;
 
     auto encrypt_for_recipient = [&](std::string_view recipient_jid,
                                      std::string_view device_list_str,
@@ -696,6 +701,9 @@ xmpp_stanza_t *weechat::xmpp::omemo::encode_muc(weechat::account *account,
                 continue;
 
             if (own_jid == recipient_jid && *remote_device_id == device_id && !include_own_device)
+                continue;
+
+            if (encrypted_devices.contains({std::string(recipient_jid), *remote_device_id}))
                 continue;
 
             {
@@ -739,6 +747,7 @@ xmpp_stanza_t *weechat::xmpp::omemo::encode_muc(weechat::account *account,
                 fmt::format("{}", *remote_device_id),
                 encoded_transport,
                 is_kex));
+            encrypted_devices.insert({std::string(recipient_jid), *remote_device_id});
             added = true;
         }
 
