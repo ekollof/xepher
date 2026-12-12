@@ -1537,10 +1537,15 @@ int weechat::channel::send_message(std::string to, std::string body,
         }
         else
         {
-            // If encode fails (keys not yet fetched), send plaintext as fallback.
-            // The upload has already happened; we can't retry it. The user will
-            // need to re-send after OMEMO device/bundle exchange completes.
-            msg.body(body);
+            // Fail closed like regular sends: never leak the (already uploaded)
+            // file URL as plaintext into an OMEMO-enabled channel. The upload
+            // slot is wasted; re-send after OMEMO device/bundle exchange
+            // completes.
+            weechat::UiPort::for_buffer(buffer)->printf_date_tags_error(0, "notify_none",
+                "OMEMO Encryption Error");
+            weechat::UiPort::for_buffer(buffer)->printf_date_tags_error(0, "notify_none",
+                "File share not sent; OMEMO stays enabled for this channel");
+            return WEECHAT_RC_ERROR;
         }
     }
     else
