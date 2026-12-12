@@ -1123,7 +1123,7 @@ in command history; the editor itself excludes its input from history.
 | `/buzz` | Send attention request to current PM contact (XEP-0224) |
 | `/whois [jid]` | Retrieve vCard information (XEP-0054) |
 | `/setvcard <field> <value>` | Publish a vCard field (XEP-0054) |
-| `/setavatar <filepath>` | Publish avatar image (XEP-0084) |
+| `/setavatar <filepath>` | Publish avatar image via PEP (XEP-0084), mirrored into the vCard PHOTO (XEP-0054/0153); on converting services (XEP-0398) joined MUC presences are resent with the new hash |
 
 `/setvcard` preserves other vCard fields, including photos and addresses. For
 email and telephone fields it changes the first entry and keeps additional
@@ -1729,7 +1729,7 @@ well past that: OMEMO, SFS/ESFS, PubSub social feed, MDS, ephemeral messages,
 stickers/emoji markup, OpenGraph previews, channel search, and more — **50+
 XEPs** in total (see also [DOAP.xml](DOAP.xml)).
 
-Legend: ✅ complete or production-usable · ⚡ experimental / partial · ⏳ planned
+Legend: ✅ complete or production-usable · ⚡ experimental / partial
 
 ### Core IM (CCS2022 baseline)
 
@@ -1768,7 +1768,7 @@ Legend: ✅ complete or production-usable · ⚡ experimental / partial · ⏳ p
 - ✅ XEP-0092: Software Version
 - ✅ XEP-0107: User Mood
 - ✅ XEP-0108: User Activity
-- ✅ XEP-0153: vCard-Based Avatars (receive; publishing not yet implemented)
+- ✅ XEP-0153: vCard-Based Avatars (receive via presence photo hash + vCard fetch, including MUC occupants by real JID; publishing via `/setavatar` vCard PHOTO mirror)
 - ✅ XEP-0172: User Nickname
 - ✅ XEP-0184: Message Delivery Receipts
 - ✅ XEP-0199: XMPP Ping
@@ -1797,6 +1797,7 @@ Legend: ✅ complete or production-usable · ⚡ experimental / partial · ⏳ p
   Enabled by default. Set `/set xmpp.look.consistent_colors off` to use WeeChat's
   `weechat.color.chat_nick_colors` palette instead (a single entry gives static
   coloring); reconnect to refresh cached nickname colors after changing it.
+- ✅ XEP-0398: Avatar Conversion (client role — conversion is done by the service: own-account disco probe for `urn:xmpp:pep-vcard-conversion:0`, directed MUC presence resend after own avatar changes only when advertised, MUC occupant vCard fetch by real JID from injected presence hashes)
 - ✅ XEP-0402: PEP Native Bookmarks
 - ✅ XEP-0422: Message Fastening
 - ✅ XEP-0428: Fallback Indication
@@ -1828,11 +1829,6 @@ Legend: ✅ complete or production-usable · ⚡ experimental / partial · ⏳ p
  - ⚡ XEP-0448: Encrypted File Sharing (Experimental — send: when `/upload`-ing a file to an OMEMO-enabled channel, the file is AES-256-GCM encrypted before HTTP PUT; the XMPP message carries `<file-sharing>` with `<encrypted xmlns='urn:xmpp:esfs:0' cipher='urn:xmpp:ciphers:aes-256-gcm-nopadding:0'>` containing the base64 key/IV/hash; receive: `<encrypted xmlns='urn:xmpp:esfs:0'>` detected inside SFS `<sources>`, cipher attribute validated against `urn:xmpp:ciphers:aes-256-gcm-nopadding:0` (other ciphers skipped per §4), ciphertext downloaded in a background thread, decrypted with AES-256-GCM, saved to `~/Downloads/<filename>`; `urn:xmpp:esfs:0` advertised in caps)
  - ⚡ XEP-0472: Pubsub Social Feed (Experimental — publishes `pubsub#type=urn:xmpp:microblog:0`, advertises `urn:xmpp:pubsub-social-feed:1` in caps; `thr:in-reply-to@ref` uses real Atom entry IRI; feed-level `<feed>` metadata items rendered; XHTML/HTML Atom content properly rendered)
 - ⚡ XEP-0433: Extended Channel Search (Searcher role; Search Service role not implemented)
-
-### Planned
-
-- ⏳ XEP-0153: vCard-Based Avatars (publishing own avatar)
-- ⏳ XEP-0398: Avatar Conversion
 
 ---
 

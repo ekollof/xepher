@@ -113,6 +113,7 @@ bool weechat::connection::conn_handler(event status, int error, xmpp_stream_erro
         account.sm_post_connect_done = false;
         account.optional_server_probes_done = false;
         account.pending_server_disco_id.reset();
+        account.pending_avatar_conversion_disco_id_.reset();
         if (account.connect_disco_summary_timer_hook_)
         {
             weechat_unhook(account.connect_disco_summary_timer_hook_);
@@ -182,6 +183,8 @@ bool weechat::connection::conn_handler(event status, int error, xmpp_stream_erro
         account.connection_port().clear_bare_cache();
         account.pending_carbons_enable_iq_.reset();
         account.pending_mds_fetch_iq_.reset();
+        account.pending_avatar_conversion_disco_id_.reset();
+        account.pep_vcard_conversion_ = false;
 
         const char *status_text = status == event::disconnect ? "disconnect" :
                                   status == event::fail ? "fail" :

@@ -48,6 +48,22 @@ void weechat::connection::run_account_connect_probes(bool resumed_session)
                        .get());
     }
 
+    // XEP-0398 §2: whether the service converts PEP ↔ vCard avatars is
+    // advertised on the account disco#info (own bare JID), not the domain.
+    {
+        const std::string conv_id = stanza::uuid(account.context);
+        account.pending_avatar_conversion_disco_id_ = conv_id;
+        this->send(stanza::iq()
+                       .from(account.jid())
+                       .to(account.jid())
+                       .type("get")
+                       .id(conv_id)
+                       .xep0030()
+                       .query()
+                       .build(account.context)
+                       .get());
+    }
+
     // Global MAM catchup — account archive feature; Prosody does not advertise
     // urn:xmpp:mam:2 on domain disco#info but still honours the IQ.  IQ errors
     // on minimal backends are harmless (unlike top-level SM/CSI stanzas).

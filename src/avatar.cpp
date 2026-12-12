@@ -259,11 +259,38 @@ bool weechat::avatar::apply_pep_data_b64(account& acc,
 
     save_to_cache(acc, hash, avatar_data);
 
+    const std::string rendered = render_unicode_blocks(image_data, avatar_data.meta.type);
     if (weechat::user *user = weechat::user::search(&acc, jid))
     {
         user->profile.avatar_data = image_data;
-        user->profile.avatar_rendered = render_unicode_blocks(image_data, avatar_data.meta.type);
+        user->profile.avatar_rendered = rendered;
         user->cached_prefix_raw.clear();
+    }
+
+    // MUC occupants render from their room/nick pseudo-user, not the
+    // real-JID user updated above — mirror the avatar onto any joined
+    // MUC occupant whose real JID matches (non-anonymous rooms).
+    const std::string target_bare = ::jid(nullptr, std::string(jid)).bare;
+    if (!target_bare.empty())
+    {
+        for (auto& [_, ch] : acc.channels)
+        {
+            if (ch.type != weechat::channel::chat_type::MUC)
+                continue;
+            for (auto& [occ_id, m] : ch.members)
+            {
+                if (!m.real_jid
+                    || ::jid(nullptr, *m.real_jid).bare != target_bare)
+                    continue;
+                if (weechat::user *occ = weechat::user::search(&acc, occ_id))
+                {
+                    occ->profile.avatar_hash = hash;
+                    occ->profile.avatar_data = image_data;
+                    occ->profile.avatar_rendered = rendered;
+                    occ->cached_prefix_raw.clear();
+                }
+            }
+        }
     }
 
     return true;
@@ -447,8 +474,59 @@ bool weechat::avatar::publish(account& acc, std::string_view filepath)
         self->cached_prefix_raw.clear();
     }
 
+    // XEP-0398 §5.1: let converting services inject the new hash into
+    // our directed MUC presences (no-op without the advertised feature).
+    resend_muc_presences(acc);
+
     weechat::UiPort::for_buffer(acc.buffer)->printf_network(
         fmt::format("Avatar published: {} ({} bytes, {}x{}, hash {:.8}...)",
                     mime_type, image_bytes.size(), img_width, img_height, hash));
     return true;
+}
+
+void weechat::avatar::resend_muc_presences(account& acc)
+{
+    // XEP-0398 §5.1: only resend when the service announced conversion —
+    // without it the directed presences gain no injected hash benefit.
+    if (!acc.connected() || !acc.pep_vcard_conversion_ || !acc.context)
+        return;
+
+    weechat::user *self = weechat::user::search(&acc, acc.jid().data());
+    if (!self || self->profile.avatar_hash.empty())
+        return;
+    const std::string& hash = self->profile.avatar_hash;
+
+    struct photo_spec : stanza::spec {
+        explicit photo_spec(std::string_view h) : spec("photo") {
+            if (!h.empty()) text(h);
+        }
+    };
+    struct vcard_x_spec : stanza::spec {
+        explicit vcard_x_spec(std::string_view h) : spec("x") {
+            xmlns<vcard_temp::x::update>();
+            photo_spec photo(h);
+            child(photo);
+        }
+    };
+
+    for (auto& [_, ch] : acc.channels)
+    {
+        if (ch.type != weechat::channel::chat_type::MUC || ch.joining)
+            continue;
+        const std::string_view nick = ch.own_nick();
+        if (nick.empty())
+            continue;
+
+        auto pres = stanza::presence()
+            .to(fmt::format("{}/{}", ch.id, nick))
+            .from(acc.jid())
+            .id(stanza::uuid(acc.context));
+        if (!acc.presence_show().empty())
+            pres.show(acc.presence_show());
+        if (!acc.status().empty())
+            pres.status(acc.status());
+        vcard_x_spec vcard_ch(hash);
+        pres.child(vcard_ch);
+        acc.connection.send(pres.build(acc.context).get());
+    }
 }

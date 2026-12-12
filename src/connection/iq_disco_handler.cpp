@@ -31,6 +31,7 @@
 #include "xmpp/iq_disco.hh"
 #include "xmpp/iq_caps.hh"
 #include "xmpp/muc_join.hh"
+#include "xmpp/server_capability_map.hh"
 #include "weechat/ui_port.hh"
 #include "ui/form_editor.hh"
 

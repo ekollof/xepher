@@ -842,6 +842,31 @@ bool weechat::connection::handle_disco_info_iq_event(xmpp_stanza_t *stanza)
     (void)to;
     xmpp_stanza_t *reply = nullptr;
 
+    // XEP-0398 §2: own-account disco#info probe for pep-vcard-conversion.
+    if (id && account.pending_avatar_conversion_disco_id_
+        && *account.pending_avatar_conversion_disco_id_ == id && type)
+    {
+        account.pending_avatar_conversion_disco_id_.reset();
+        if (weechat_strcasecmp(type, "result") == 0)
+        {
+            const ::xmpp::StanzaView conv_query =
+                view.child("query", "http://jabber.org/protocol/disco#info");
+            const auto features = conv_query.valid()
+                ? ::xmpp::disco_feature_vars(conv_query)
+                : std::vector<std::string>{};
+            account.pep_vcard_conversion_ = ::xmpp::features_contain(
+                features, ::xmpp::k_pep_vcard_conversion_feature);
+            XDEBUG("XEP-0398 pep-vcard-conversion {}",
+                   account.pep_vcard_conversion_ ? "advertised by service"
+                                                 : "not advertised");
+        }
+        else if (weechat_strcasecmp(type, "error") == 0)
+        {
+            XDEBUG("XEP-0398 account disco#info failed — conversion assumed absent");
+        }
+        return true;
+    }
+
     // Connect-time server disco#info (gates optional carbons/bookmarks/MDS/MAM).
     if (id && account.pending_server_disco_id
         && *account.pending_server_disco_id == id && type)

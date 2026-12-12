@@ -25,7 +25,13 @@ enum class capability_id {
     http_upload,
     pubsub_feeds,
     pubsub_mam,
+    pep_vcard_conversion,
 };
+
+// XEP-0398 §2: feature a service advertises on the account disco#info when
+// it converts between PEP (XEP-0084) and vCard (XEP-0153) avatars.
+inline constexpr std::string_view k_pep_vcard_conversion_feature =
+    "urn:xmpp:pep-vcard-conversion:0";
 
 [[nodiscard]] XMPP_TEST_EXPORT std::vector<disco_identity>
 disco_identities_from_query(StanzaView query);

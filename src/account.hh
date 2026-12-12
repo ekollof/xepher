@@ -472,6 +472,12 @@ namespace weechat
         // XEP-0490: pending MDS fetch IQ id (connect-time sync of displayed state).
         std::optional<std::string> pending_mds_fetch_iq_;
 
+        // XEP-0398: own-account disco#info probe for
+        // urn:xmpp:pep-vcard-conversion:0; gates directed-presence resends
+        // to joined MUCs after own avatar changes (§5.1).
+        std::optional<std::string> pending_avatar_conversion_disco_id_;
+        bool pep_vcard_conversion_ = false;
+
         // XEP-0231: BoB image fetches for XHTML-IM cid:…@bob.xmpp.org stickers.
         struct bob_icat_context {
             std::string cid;

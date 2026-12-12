@@ -136,7 +136,7 @@
          <xmpp:version>1.1.4</xmpp:version>
          <xmpp:note
                      xml:lang='en'
-                 >User Avatar - receive/cache/display avatars; /setavatar publishes PEP avatar data and metadata and updates the local avatar hash used by subsequent XEP-0153 presences; does not publish a vCard PHOTO or immediately broadcast presence</xmpp:note>
+                 >User Avatar - receive/cache/display avatars; /setavatar publishes PEP avatar data and metadata, updates the local avatar hash used by subsequent XEP-0153 presences, and mirrors the same image into the vCard PHOTO (XEP-0054 read-merge); on services advertising urn:xmpp:pep-vcard-conversion:0 (XEP-0398) it also resends directed MUC presences so the service injects the new hash for room occupants</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 
@@ -736,6 +736,15 @@
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.1.1</xmpp:version>
         <xmpp:note xml:lang='en'>vCard-Based Avatars - receives presence photo hashes and fetches roster contacts' vCards; emits the cached own avatar hash in presence and advertises support in caps. /setavatar publishes via XEP-0084 and mirrors the same image into the vCard PHOTO (XEP-0054), keeping both avatar protocols synchronized.</xmpp:note>
+      </xmpp:SupportedXep>
+    </implements>
+
+    <implements>
+      <xmpp:SupportedXep>
+        <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0398.html' />
+        <xmpp:status>complete</xmpp:status>
+        <xmpp:version>1.0.0</xmpp:version>
+        <xmpp:note xml:lang='en'>User Avatar to vCard-Based Avatars Conversion (client role; the conversion itself is performed by the service) - probes the account disco#info for urn:xmpp:pep-vcard-conversion:0 at connect (surfaced in /disco summary); after own avatar changes (/setavatar, or own PEP metadata notification from another resource) resends directed presence to joined MUCs only when advertised, so the service injects the new photo hash (§4/§5.1); MUC occupant presences carrying an injected hash fetch the occupant's vCard by real JID in non-anonymous rooms and render from cache/PEP data when current. Own avatar upload stays PEP-first via XEP-0084 with a client-side vCard PHOTO mirror for non-converting services.</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 

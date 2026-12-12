@@ -99,6 +99,8 @@ bool capability_enabled(const server_capabilities &caps, const capability_id id)
         return !caps.pubsub_services.empty();
     case capability_id::pubsub_mam:
         return !caps.pubsub_mam_services.empty();
+    case capability_id::pep_vcard_conversion:
+        return caps.pep_vcard_conversion;
     }
     return false;
 }
@@ -147,6 +149,9 @@ std::string capability_status_label(const capability_id id,
         return caps.pubsub_mam_services.empty()
             ? "none with MAM"
             : fmt::format("{} service(s)", caps.pubsub_mam_services.size());
+    case capability_id::pep_vcard_conversion:
+        return caps.pep_vcard_conversion ? "advertised on account"
+                                         : "not advertised on account";
     }
     return {};
 }
@@ -201,6 +206,9 @@ std::vector<std::string> format_disco_summary(const server_capabilities &caps)
                                    capability_status_label(capability_id::pubsub_feeds, caps)));
     lines.emplace_back(fmt::format("  PubSub MAM: {}",
                                    capability_status_label(capability_id::pubsub_mam, caps)));
+    lines.emplace_back(fmt::format(
+        "  PEP/vCard avatar conversion (XEP-0398): {}",
+        capability_status_label(capability_id::pep_vcard_conversion, caps)));
 
     lines.emplace_back("");
     lines.emplace_back("Discovered components:");

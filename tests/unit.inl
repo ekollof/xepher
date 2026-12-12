@@ -1944,10 +1944,22 @@ TEST_CASE("server_capability_map")
     caps.carbons_advertised = false;
     CHECK_FALSE(xmpp::capability_enabled(caps, xmpp::capability_id::message_carbons));
 
+    // XEP-0398: account-level pep-vcard-conversion feature.
+    CHECK_FALSE(xmpp::capability_enabled(caps, xmpp::capability_id::pep_vcard_conversion));
+    CHECK(xmpp::features_contain(std::vector<std::string>{"urn:xmpp:pep-vcard-conversion:0"},
+                                   xmpp::k_pep_vcard_conversion_feature));
+    caps.pep_vcard_conversion = true;
+    CHECK(xmpp::capability_enabled(caps, xmpp::capability_id::pep_vcard_conversion));
+    CHECK(xmpp::capability_status_label(xmpp::capability_id::pep_vcard_conversion, caps)
+          == "advertised on account");
+
     const auto lines = xmpp::format_disco_summary(caps);
     CHECK_FALSE(lines.empty());
     CHECK(std::ranges::any_of(lines, [](const std::string &l) {
         return l.contains("example.org");
+    }));
+    CHECK(std::ranges::any_of(lines, [](const std::string &l) {
+        return l.contains("XEP-0398");
     }));
 }
 

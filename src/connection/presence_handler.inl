@@ -953,43 +953,90 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
     }
 
     // XEP-0153: vCard-Based Avatars — parse photo hash from presence <x>
-    // Only fetch vCards for roster contacts (non-MUC presences).
-    // MUC occupant presences come from room@conference.example/nick — the bare
-    // JID is the room itself, not a real user, so vcard-temp requests there
-    // are meaningless and would spam the server.
     {
         const auto presence_view = ::xmpp::StanzaView(stanza);
         const auto vcard_x = presence_view.child("x", "vcard-temp:x:update");
         bool is_muc_presence = channel && channel->type == weechat::channel::chat_type::MUC;
-        if (vcard_x.valid() && user && !is_muc_presence)
+        if (vcard_x.valid() && user)
         {
             const auto photo = vcard_x.child("photo");
-            if (photo.valid())
+            const std::string photo_hash_str = photo.valid() ? photo.text() : std::string{};
+            const std::string_view photo_hash = photo_hash_str;
+            if (!photo_hash.empty() && !is_muc_presence)
             {
-                const std::string photo_hash_str = photo.text();
-                std::string_view photo_hash = photo_hash_str;
-                if (!photo_hash.empty())
+                // Store the vCard avatar hash if we don't already have one
+                // from XEP-0084 (prefer PEP avatar over legacy vCard avatar)
+                if (user->profile.avatar_hash.empty())
+                    user->profile.avatar_hash = photo_hash;
+                // Auto-fetch vCard to retrieve the photo and profile info if
+                // we haven't fetched it yet, or if the hash changed.
+                bool hash_changed = (user->profile.avatar_hash != photo_hash);
+                if (!user->profile.vcard_fetched || hash_changed)
                 {
-                    // Store the vCard avatar hash if we don't already have one
-                    // from XEP-0084 (prefer PEP avatar over legacy vCard avatar)
-                    if (user->profile.avatar_hash.empty())
-                        user->profile.avatar_hash = photo_hash;
-                    // Auto-fetch vCard to retrieve the photo and profile info if
-                    // we haven't fetched it yet, or if the hash changed.
-                    bool hash_changed = (user->profile.avatar_hash != photo_hash);
-                    if (!user->profile.vcard_fetched || hash_changed)
+                    // Use the bare JID for the vCard request
+                    if (auto from_full = presence_view.from())
                     {
-                        // Use the bare JID for the vCard request
-                        if (auto from_full = presence_view.from())
+                        std::string bare = jid(nullptr, from_full->data()).bare;
+                        if (!bare.empty())
                         {
-                            std::string bare = jid(nullptr, from_full->data()).bare;
-                            if (!bare.empty())
-                            {
-                                std::shared_ptr<xmpp_stanza_t> iq {
-                                    ::xmpp::xep0054::vcard_request(account.context, bare.c_str()),
-                                    xmpp_stanza_release};
-                                send(iq.get());
-                            }
+                            std::shared_ptr<xmpp_stanza_t> iq {
+                                ::xmpp::xep0054::vcard_request(account.context, bare.c_str()),
+                                xmpp_stanza_release};
+                            send(iq.get());
+                        }
+                    }
+                }
+            }
+            else if (!photo_hash.empty() && is_muc_presence)
+            {
+                // XEP-0398 §4/§5.1: a converting service injects the vCard
+                // photo hash into directed MUC presences, and occupants
+                // have no mutual presence subscription — XEP-0153 is the
+                // download path. Address the occupant's real JID (known in
+                // non-anonymous rooms); asking the room bare JID for a
+                // vCard is meaningless. Anonymous/semi-anonymous occupants
+                // expose no real JID, so there is nothing to fetch.
+                std::string target_bare;
+                // Self-presence also lands here: add_member seeds the self
+                // member's real_jid with our own JID, so no special case.
+                if (auto m = channel->member_search(pres.from->full);
+                    m && (*m)->real_jid)
+                    target_bare = ::jid(nullptr, *(*m)->real_jid).bare;
+
+                if (!target_bare.empty() && target_bare != pres.from->bare)
+                {
+                    const bool hash_changed = user->profile.avatar_hash != photo_hash;
+                    if (hash_changed)
+                        user->profile.avatar_hash = std::string(photo_hash);
+
+                    weechat::user *real_user =
+                        weechat::user::search(&account, target_bare);
+                    const bool real_current = real_user
+                        && real_user->profile.avatar_hash == photo_hash
+                        && !real_user->profile.avatar_data.empty();
+                    if (real_current)
+                    {
+                        user->profile.avatar_data = real_user->profile.avatar_data;
+                        user->profile.avatar_rendered = real_user->profile.avatar_rendered;
+                        user->cached_prefix_raw.clear();
+                    }
+                    else
+                    {
+                        // The cache may already hold the bytes (earlier
+                        // PEP/vCard fetch for the real JID); load_for_user
+                        // is a no-op on a miss.
+                        if (hash_changed)
+                            weechat::avatar::load_for_user(account, *user);
+                        const bool real_fetched = real_user
+                            && real_user->profile.vcard_fetched
+                            && real_user->profile.avatar_hash == photo_hash;
+                        if (user->profile.avatar_data.empty() && !real_fetched
+                            && (hash_changed || !user->profile.vcard_fetched))
+                        {
+                            std::shared_ptr<xmpp_stanza_t> iq {
+                                ::xmpp::xep0054::vcard_request(account.context, target_bare.c_str()),
+                                xmpp_stanza_release};
+                            send(iq.get());
                         }
                     }
                 }

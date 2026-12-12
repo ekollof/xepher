@@ -35,6 +35,8 @@ struct server_capabilities {
     bool csi_cached_disabled = false;
 
     bool carbons_advertised = false;
+    // XEP-0398: advertised on the account (own bare JID) disco#info, not the domain.
+    bool pep_vcard_conversion = false;
     bool upload_discovered = false;
     std::string upload_jid;
     std::size_t upload_max_bytes = 0;

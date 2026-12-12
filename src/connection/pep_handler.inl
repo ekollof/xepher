@@ -110,6 +110,19 @@ void weechat::connection::handle_pubsub_pep_event(xmpp_stanza_t *stanza, std::st
                                  // request_data() checks cache before sending IQ
                                  weechat::avatar::request_data(account, from_jid, info_id);
                              }
+
+                             // XEP-0398 §5.1: own avatar changed (e.g. via
+                             // another resource) — refresh directed MUC
+                             // presences so the service injects the new hash.
+                             if (hash_changed)
+                             {
+                                 const std::string from_bare =
+                                     ::jid(nullptr, from_jid).bare;
+                                 const std::string own_bare =
+                                     ::jid(nullptr, own_jid_storage).bare;
+                                 if (weechat_strcasecmp(from_bare.c_str(), own_bare.c_str()) == 0)
+                                     weechat::avatar::resend_muc_presences(account);
+                             }
                          }
                     }
                 }

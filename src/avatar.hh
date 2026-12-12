@@ -75,5 +75,12 @@ namespace weechat
         // the correct <photo> element.
         // Returns true on success (IQs sent), false on error.
         static bool publish(account& acc, std::string_view filepath);
+
+        // XEP-0398 §5.1: after own avatar changes, resend directed available
+        // presence to joined MUCs so a converting service injects the new
+        // vCard photo hash (§4) for occupants without presence subscription.
+        // No-op unless the service advertised
+        // urn:xmpp:pep-vcard-conversion:0 on the account disco#info.
+        static void resend_muc_presences(account& acc);
     };
 }

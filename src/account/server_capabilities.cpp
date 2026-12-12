@@ -22,6 +22,8 @@ void weechat::account::clear_server_capability_snapshot()
     server_domain_identities_.clear();
     server_domain_features_.clear();
     server_components_.clear();
+    pep_vcard_conversion_ = false;
+    pending_avatar_conversion_disco_id_.reset();
     pending_disco_summary_info_id_.reset();
     pending_disco_summary_items_id_.reset();
     disco_summary_refresh_pending_print_ = false;
@@ -84,6 +86,8 @@ weechat::account::gather_server_capabilities() const
 
     caps.carbons_advertised =
         ::xmpp::features_contain(caps.domain_features, "urn:xmpp:carbons:2");
+
+    caps.pep_vcard_conversion = pep_vcard_conversion_;
 
     caps.upload_discovered = !upload_service.empty();
     caps.upload_jid = upload_service;
