@@ -268,7 +268,8 @@ itself not exercised against a fresh history fetch).
 Observation: the sent header contained duplicate transport keys for the sender's
 secondary devices (the recipient loop encrypts own non-current devices, then the
 own-device loop encrypts them again). Harmless for receivers (rid selection) but
-wasteful — dedupe opportunity in `encode_muc`.
+wasteful — fixed by deduping `(recipient_jid, device_id)` pairs in `encode_muc`;
+verified live in sandbox afterwards (4 keys, all unique rids).
 
 ### Issue #6 follow-up (Jul 2026)
 
