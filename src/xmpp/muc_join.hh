@@ -4,8 +4,10 @@
 
 #pragma once
 
+#include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "test_export.hh"
 #include "xmpp/stanza_view.hh"
@@ -49,6 +51,22 @@ void rejoin_open_mucs(weechat::account &account, std::string_view reason);
                                               std::string_view room_bare,
                                               std::string_view pres_jid,
                                               std::string_view room_password = {});
+
+// XEP-0045 §16.7: xmpp: action URI for MUC join/invite, e.g.
+// xmpp:coven@chat.shakespeare.lit?join;password=cauldronburn or
+// xmpp:coven@chat.shakespeare.lit?invite;jid=hecate@shakespeare.lit
+struct muc_action_uri {
+    enum class action { join, invite };
+    action kind = action::join;
+    std::string jid;                    // room bare JID
+    std::string password;               // join only; empty when absent
+    std::vector<std::string> invitees;  // invite only, bare JIDs
+};
+
+// Parse a §16.7.1/§16.7.2 action URI. Percent-decoding is applied to the
+// JID and parameter values; malformed input yields std::nullopt.
+[[nodiscard]] XMPP_TEST_EXPORT std::optional<muc_action_uri>
+parse_muc_action_uri(std::string_view uri);
 
 // XEP-0045 §7.12: reserved nickname from a disco#info result
 // (<identity name='…'>), empty when the room returned none.

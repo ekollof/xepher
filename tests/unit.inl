@@ -5708,3 +5708,51 @@ TEST_CASE("XEP-0045 join presence history preference")
     CHECK(fb_xml.contains("<password>secret</password>"));
 }
 
+TEST_CASE("parse_muc_action_uri parses XEP-0045 §16.7 join URIs")
+{
+    const auto plain = xmpp::parse_muc_action_uri("xmpp:coven@chat.shakespeare.lit?join");
+    REQUIRE(plain.has_value());
+    CHECK(plain->kind == xmpp::muc_action_uri::action::join);
+    CHECK(plain->jid == "coven@chat.shakespeare.lit");
+    CHECK(plain->password.empty());
+    CHECK(plain->invitees.empty());
+
+    const auto pw = xmpp::parse_muc_action_uri(
+        "xmpp:coven@chat.shakespeare.lit?join;password=cauldronburn");
+    REQUIRE(pw.has_value());
+    CHECK(pw->kind == xmpp::muc_action_uri::action::join);
+    CHECK(pw->password == "cauldronburn");
+
+    const auto decoded = xmpp::parse_muc_action_uri(
+        "xmpp:coven@chat.shakespeare.lit?join;password=p%40ss%3Bword");
+    REQUIRE(decoded.has_value());
+    CHECK(decoded->password == "p@ss;word");
+}
+
+TEST_CASE("parse_muc_action_uri parses XEP-0045 §16.7 invite URIs")
+{
+    const auto one = xmpp::parse_muc_action_uri(
+        "xmpp:coven@chat.shakespeare.lit?invite;jid=hecate@shakespeare.lit");
+    REQUIRE(one.has_value());
+    CHECK(one->kind == xmpp::muc_action_uri::action::invite);
+    CHECK(one->invitees == std::vector<std::string>{"hecate@shakespeare.lit"});
+
+    const auto many = xmpp::parse_muc_action_uri(
+        "xmpp:coven@chat.shakespeare.lit?invite;jid=hecate@shakespeare.lit;"
+        "jid=bard@shakespeare.lit");
+    REQUIRE(many.has_value());
+    CHECK(many->invitees == std::vector<std::string>{
+        "hecate@shakespeare.lit", "bard@shakespeare.lit"});
+}
+
+TEST_CASE("parse_muc_action_uri rejects malformed URIs")
+{
+    CHECK_FALSE(xmpp::parse_muc_action_uri("coven@chat.shakespeare.lit?join"));
+    CHECK_FALSE(xmpp::parse_muc_action_uri("xmpp:coven@chat.shakespeare.lit"));
+    CHECK_FALSE(xmpp::parse_muc_action_uri("xmpp:coven@chat.shakespeare.lit?dance"));
+    CHECK_FALSE(xmpp::parse_muc_action_uri("xmpp:coven@chat.shakespeare.lit?invite"));
+    CHECK_FALSE(xmpp::parse_muc_action_uri("xmpp:chat.shakespeare.lit?join"));
+    CHECK_FALSE(xmpp::parse_muc_action_uri(
+        "xmpp:coven@chat.shakespeare.lit?join;password=%zz"));
+}
+

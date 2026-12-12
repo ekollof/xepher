@@ -19,6 +19,12 @@ struct sticker_pack_uri {
     std::string item_id;
 };
 
+// Percent-decode a URI component ('%XX' -> byte, '+' stays literal).
+// Malformed escapes yield std::nullopt. Shared by the xmpp: URI parsers
+// (XEP-0449 §4.6 packs, XEP-0045 §16.7 MUC actions).
+[[nodiscard]] XMPP_TEST_EXPORT std::optional<std::string>
+percent_decode(std::string_view in);
+
 // Parse a §4.6 pack URI. Percent-decoding is applied to the JID and the
 // query values; anything malformed (wrong scheme/node, non-retrieve
 // action, missing item, bad %-escape) yields std::nullopt.

@@ -89,8 +89,8 @@ void command__init()
     hook = weechat_hook_command(
         "enter",
         N_("enter an xmpp multi-user-chat (muc)"),
-        N_("<jid>"),
-        N_("jid: muc to enter\n"
+        N_("<jid>|<xmpp: action URI>"),
+        N_("jid: muc to enter (or an XEP-0045 §16.7 xmpp: join/invite action URI)\n"
            "--no-switch: join without switching to the room buffer (bookmark autojoin)"),
         nullptr, &command__enter, nullptr, nullptr);
     if (!hook)
@@ -100,8 +100,8 @@ void command__init()
     hook = weechat_hook_command(
         "join",
         N_("join an xmpp multi-user-chat (muc) - IRC alias for /enter"),
-        N_("<jid>"),
-        N_("jid: muc to join"),
+        N_("<jid>|<xmpp: action URI>"),
+        N_("jid: muc to join (or an XEP-0045 §16.7 xmpp: join/invite action URI)"),
         nullptr, &command__enter, nullptr, nullptr);
     if (!hook)
         weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /join");
@@ -187,11 +187,13 @@ void command__init()
     hook = weechat_hook_command(
         "invite",
         N_("invite a user to the current MUC room (XEP-0249 or XEP-0045 mediated)"),
-        N_("[--mediated] <jid> [<reason>]"),
+        N_("[--mediated] <jid> [<reason>] | <xmpp: invite URI>"),
         N_("    --mediated: room-mediated invite (XEP-0045 §7.8.2)\n"
            "    jid: user to invite\n"
            " reason: optional invitation message\n\n"
-           "Default is a direct invite (XEP-0249)."),
+           "Default is a direct invite (XEP-0249). An XEP-0045 §16.7.2 "
+           "xmpp: invite URI joins the room first when needed and sends "
+           "mediated invites to every jid parameter."),
         nullptr, &command__invite, nullptr, nullptr);
     if (!hook)
         weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /invite");

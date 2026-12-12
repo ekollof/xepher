@@ -4,6 +4,8 @@
 
 #include "muc_join.hh"
 
+#include <ranges>
+
 #include <fmt/core.h>
 
 #include "account.hh"
@@ -12,6 +14,7 @@
 #include "xmpp/iq_bookmarks.hh"
 #include "xmpp/node.hh"
 #include "xmpp/stanza.hh"
+#include "xmpp/sticker_pack_uri.hh"
 #include "xmpp/xep-0045.inl"
 
 namespace xmpp {
@@ -130,6 +133,90 @@ std::string reserved_nick_from_disco(StanzaView query)
     if (!identity.valid())
         return {};
     return identity.attr_string("name");
+}
+
+std::optional<muc_action_uri> parse_muc_action_uri(std::string_view uri)
+{
+    constexpr std::string_view k_scheme = "xmpp:";
+    if (!uri.starts_with(k_scheme))
+        return std::nullopt;
+
+    const std::size_t qmark = uri.find('?', k_scheme.size());
+    if (qmark == std::string_view::npos)
+        return std::nullopt;
+
+    auto decoded_jid = percent_decode(uri.substr(k_scheme.size(), qmark - k_scheme.size()));
+    if (!decoded_jid || decoded_jid->empty())
+        return std::nullopt;
+    // A resource, if present, does not identify the room.
+    if (const std::size_t slash = decoded_jid->find('/'); slash != std::string::npos)
+        decoded_jid->resize(slash);
+    const std::size_t at = decoded_jid->find('@');
+    if (at == std::string::npos || at == 0 || at + 1 >= decoded_jid->size())
+        return std::nullopt;
+
+    std::optional<muc_action_uri::action> kind;
+    std::string password;
+    std::vector<std::string> invitees;
+    const std::string_view query = uri.substr(qmark + 1);
+    for (auto token_r : query | std::views::split(';'))
+    {
+        const std::string token(token_r.begin(), token_r.end());
+        if (token.empty())
+            continue;
+        const std::size_t eq = token.find('=');
+        if (eq == std::string::npos)
+        {
+            // Bare action name: ?join / ?invite (§16.7 examples).
+            if (token == "join")
+                kind = muc_action_uri::action::join;
+            else if (token == "invite")
+                kind = muc_action_uri::action::invite;
+            else
+                return std::nullopt;
+            continue;
+        }
+        const std::string key = token.substr(0, eq);
+        auto value = percent_decode(std::string_view(token).substr(eq + 1));
+        if (!value)
+            return std::nullopt;
+        if (key == "action")
+        {
+            if (*value == "join")
+                kind = muc_action_uri::action::join;
+            else if (*value == "invite")
+                kind = muc_action_uri::action::invite;
+            else
+                return std::nullopt;
+        }
+        else if (key == "password")
+            password = std::move(*value);
+        else if (key == "jid")
+        {
+            // Invitee bare JIDs only; drop any resource.
+            if (const std::size_t slash = value->find('/'); slash != std::string::npos)
+                value->resize(slash);
+            if (!value->contains('@'))
+                return std::nullopt;
+            invitees.push_back(std::move(*value));
+        }
+        // Unknown keys are ignored (XEP-0147 extensibility).
+    }
+
+    if (!kind)
+        return std::nullopt;
+    if (*kind == muc_action_uri::action::invite)
+    {
+        if (invitees.empty())
+            return std::nullopt;
+    }
+    else
+    {
+        invitees.clear();
+    }
+
+    return muc_action_uri{*kind, std::move(*decoded_jid),
+                          std::move(password), std::move(invitees)};
 }
 
 }  // namespace xmpp

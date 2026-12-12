@@ -16,6 +16,8 @@ namespace {
 inline constexpr std::string_view k_scheme = "xmpp:";
 inline constexpr std::string_view k_stickers_node = "urn:xmpp:stickers:0";
 
+}  // namespace
+
 [[nodiscard]] std::optional<std::string> percent_decode(std::string_view in)
 {
     std::string out;
@@ -39,8 +41,6 @@ inline constexpr std::string_view k_stickers_node = "urn:xmpp:stickers:0";
     }
     return out;
 }
-
-}  // namespace
 
 [[nodiscard]] std::optional<sticker_pack_uri> parse_sticker_pack_uri(std::string_view uri)
 {

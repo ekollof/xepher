@@ -1734,7 +1734,7 @@ Legend: ✅ complete or production-usable · ⚡ experimental / partial
 ### Core IM (CCS2022 baseline)
 
 - ✅ XEP-0030: Service Discovery — `/disco summary` prints a cached capability matrix (domain features, components, upload/pubsub/MUC detection); auto-printed to the account log after connect
-- ✅ XEP-0045: Multi-User Chat — `/create`, IRC-style admin (`/kick`, `/ban`, `/voice`, `/devoice`, `/op`, `/deop`), owner config (`/roomconfig` full interactive form, `/setmodes`, `/affiliation`, `/destroy`), registration (`/mucregister`), direct and mediated invites (`/invite`, `/decline`), 1-1 → MUC conversion (`/convert`, §7.9)
+- ✅ XEP-0045: Multi-User Chat — `/create`, IRC-style admin (`/kick`, `/ban`, `/voice`, `/devoice`, `/op`, `/deop`), owner config (`/roomconfig` full interactive form, `/setmodes`, `/affiliation`, `/destroy`), registration (`/mucregister`), direct and mediated invites (`/invite`, `/decline`), 1-1 → MUC conversion (`/convert`, §7.9), `xmpp:` join/invite action URIs (§16.7)
 - ✅ XEP-0054: vcard-temp (retrieval via `/whois`, publishing via `/setvcard`)
 - ✅ XEP-0077: In-Band Registration (`/account register` with interactive data forms and verified TLS, `unregister`, `password`; XEP-0158 media challenges supported, legacy ejabberd `<captcha>` element unsupported)
 - ✅ XEP-0115: Entity Capabilities (persistent caching)

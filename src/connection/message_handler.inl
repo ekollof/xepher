@@ -150,6 +150,107 @@ bool weechat::connection::message_handler(xmpp_stanza_t *stanza, bool top_level,
             intext_storage.clear();
         }
 
+        // XEP-0045 §12: configuration-change status codes arrive as
+        // <message> stanzas (102/103/104/170/171, plus 101 out-of-band
+        // affiliation changes) — presence_handler only covers the
+        // presence variants. Apply the same state effects here; render
+        // our own notice only for status-only stanzas (a server-sent
+        // <body> renders via the normal path below).
+        {
+            const auto muc_x = inbound.child("x", "http://jabber.org/protocol/muc#user");
+            if (muc_x.valid())
+            {
+                const std::string status_bare =
+                    ::jid(nullptr, inbound.attr_string("from")).bare;
+                weechat::channel *status_channel = nullptr;
+                if (auto ch_it = account.channels.find(status_bare);
+                    ch_it != account.channels.end())
+                    status_channel = &ch_it->second;
+
+                const auto body_el = inbound.child("body");
+                const bool has_body = body_el.valid() && !body_el.text().empty();
+                const auto room_notice = [&](std::string_view text, bool yellow) {
+                    if (!status_channel || has_body)
+                        return;
+                    auto ui = weechat::UiPort::for_buffer(status_channel->buffer);
+                    if (yellow)
+                    {
+                        ui->printf_date_tags_network(0, "xmpp_presence,notify_none,no_trigger",
+                            fmt::format("{}[Room] Warning: room logging is now {}enabled{} — messages are being stored",
+                                weechat::RuntimePort::default_runtime().xmpp_color("yellow"),
+                                weechat::RuntimePort::default_runtime().xmpp_color("yellow,bold"),
+                                weechat::RuntimePort::default_runtime().xmpp_color("reset")));
+                    }
+                    else
+                    {
+                        ui->printf_date_tags_network(0, "xmpp_presence,notify_none,no_trigger",
+                            fmt::format("{}[Room] {}",
+                                weechat::RuntimePort::default_runtime().xmpp_color("gray"), text));
+                    }
+                };
+
+                bool consumed = false;
+                for (const auto status_el : muc_x)
+                {
+                    if (status_el.name() != "status")
+                        continue;
+                    const int code = static_cast<int>(
+                        parse_int64(status_el.attr_string("code")).value_or(0));
+                    switch (code)
+                    {
+                    case 101: // affiliation changed while out of band
+                        room_notice("Your affiliation in this room changed", false);
+                        consumed = !has_body;
+                        break;
+                    case 102:
+                        if (status_channel)
+                            status_channel->set_show_unavailable_members(true);
+                        room_notice("Room now shows unavailable members", false);
+                        consumed = !has_body;
+                        break;
+                    case 103:
+                        if (status_channel)
+                            status_channel->set_show_unavailable_members(false);
+                        room_notice("Room does not show unavailable members", false);
+                        consumed = !has_body;
+                        break;
+                    case 104: // re-fetch disco#info so "modes" reflects the change
+                        if (status_channel
+                            && status_channel->type == weechat::channel::chat_type::MUC)
+                        {
+                            account.muc_modes_fetched.erase(status_channel->id);
+                            const std::string modes_id = stanza::uuid(account.context);
+                            account.muc_modes_queries[modes_id] = status_channel->id;
+                            account.muc_modes_fetched.insert(status_channel->id);
+                            account.connection.send(
+                                stanza::iq()
+                                    .type("get")
+                                    .to(status_channel->id)
+                                    .id(modes_id)
+                                    .xep0030()
+                                    .query()
+                                    .build(account.context)
+                                    .get());
+                        }
+                        consumed = !has_body;
+                        break;
+                    case 170: // room logging enabled — privacy notice
+                        room_notice("", true);
+                        consumed = !has_body;
+                        break;
+                    case 171:
+                        room_notice("Room logging is now disabled", false);
+                        consumed = !has_body;
+                        break;
+                    default:
+                        break;
+                    }
+                }
+                if (consumed)
+                    return 1;
+            }
+        }
+
         // XEP-0085: Chat State Notifications
         {
             const auto view = ::xmpp::StanzaView(stanza);

@@ -105,6 +105,52 @@ int command__invite(const void *pointer, void *data,
 
     auto ui = weechat::UiPort::for_buffer(buffer);
 
+    // XEP-0045 §16.7.2: an invite action URI works from any buffer —
+    // join the room first when not already occupying it.
+    if (argc >= 2 && std::string_view{argv[1]}.starts_with("xmpp:"))
+    {
+        auto uri_action = ::xmpp::parse_muc_action_uri(argv[1]);
+        if (!uri_action
+            || uri_action->kind != ::xmpp::muc_action_uri::action::invite)
+        {
+            ui->printf_error(fmt::format(
+                "{}: usage: /invite [--mediated] <jid> [<reason>] | <xmpp: invite URI>",
+                WEECHAT_XMPP_PLUGIN_NAME));
+            return WEECHAT_RC_OK;
+        }
+        if (!ptr_account->connected())
+        {
+            ui->printf_error(fmt::format(
+                "{}: you are not connected to server", WEECHAT_XMPP_PLUGIN_NAME));
+            return WEECHAT_RC_OK;
+        }
+
+        weechat::channel *room_channel = nullptr;
+        if (auto ch_it = ptr_account->channels.find(uri_action->jid);
+            ch_it != ptr_account->channels.end())
+            room_channel = &ch_it->second;
+        if (!room_channel || room_channel->joining
+            || room_channel->own_nick().empty())
+        {
+            const std::string pres_jid = ::xmpp::muc_presence_jid(
+                uri_action->jid, {}, ptr_account->nickname(), ptr_account->jid());
+            room_channel = ::xmpp::join_muc_room(
+                *ptr_account, uri_action->jid, pres_jid, uri_action->password);
+            if (!room_channel)
+                return WEECHAT_RC_OK;
+        }
+        for (const auto &invitee : uri_action->invitees)
+        {
+            auto inv_msg = stanza::message()
+                .to(uri_action->jid)
+                .mediated_invite(invitee, "");
+            ptr_account->connection.send(inv_msg.build(ptr_account->context).get());
+            ui->printf_network(fmt::format(
+                "Mediated invite sent for {} to join {}", invitee, uri_action->jid));
+        }
+        return WEECHAT_RC_OK;
+    }
+
     if (!ptr_channel || ptr_channel->type != weechat::channel::chat_type::MUC)
     {
         ui->printf_error(fmt::format(

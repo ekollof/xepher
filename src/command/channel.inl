@@ -61,10 +61,30 @@ int command__enter([[maybe_unused]] const void *pointer,
         char **jids = weechat_string_split(argv[jid_arg_index], ",", nullptr, 0, 0, &n_jid);
         for (int i = 0; i < n_jid; i++)
         {
-            ::jid jid_parsed(nullptr, jids[i]);
+            // XEP-0045 §16.7: xmpp: join/invite action URIs.
+            std::optional<xmpp::muc_action_uri> action_uri;
+            std::string token_text = jids[i];
+            std::string token_password = room_password;
+            if (std::string_view(jids[i]).starts_with("xmpp:"))
+            {
+                action_uri = xmpp::parse_muc_action_uri(jids[i]);
+                if (!action_uri)
+                {
+                    ui->printf_error(fmt::format(
+                        "{}: invalid MUC action URI: {}", WEECHAT_XMPP_PLUGIN_NAME, jids[i]));
+                    continue;
+                }
+                token_text = action_uri->jid;
+                if (!action_uri->password.empty())
+                    token_password = action_uri->password;
+            }
+            const bool is_invite_uri = action_uri
+                && action_uri->kind == xmpp::muc_action_uri::action::invite;
+
+            ::jid jid_parsed(nullptr, token_text);
             std::string jid_bare_s = jid_parsed.bare;
             jid = jid_bare_s.c_str();
-            pres_jid = jids[i];
+            pres_jid = token_text.c_str();
 
             std::string pres_jid_s;
             bool defer_for_reserved = false;
@@ -75,8 +95,10 @@ int command__enter([[maybe_unused]] const void *pointer,
                 if (auto bm_it = ptr_account->bookmarks.find(jid_bare_s);
                     bm_it != ptr_account->bookmarks.end())
                     bookmark_nick = bm_it->second.nick;
-                if (bookmark_nick.empty())
-                    defer_for_reserved = true;  // §7.12 discovery below
+                // §7.12 discovery below — invite URIs join immediately so
+                // the invites can follow the join presence (§16.7.2).
+                if (bookmark_nick.empty() && !is_invite_uri)
+                    defer_for_reserved = true;
                 else
                     pres_jid_s = xmpp::muc_presence_jid(
                         jid_bare_s, bookmark_nick, ptr_account->nickname(),
@@ -94,7 +116,7 @@ int command__enter([[maybe_unused]] const void *pointer,
                 // (account nick fallback on error/empty result).
                 const std::string qid = stanza::uuid(ptr_account->context);
                 ptr_account->reserved_nick_queries[qid] =
-                    {jid_bare_s, room_password, first_text, no_switch};
+                    {jid_bare_s, token_password, first_text, no_switch};
                 ptr_account->connection.send(
                     stanza::iq().type("get").id(qid).from(ptr_account->jid()).to(jid_bare_s)
                         .xep0030().query(stanza::xep0030::query("x-roomuser-item"))
@@ -105,7 +127,7 @@ int command__enter([[maybe_unused]] const void *pointer,
             ptr_channel = xmpp::join_muc_room(
                 *ptr_account, jid_bare_s,
                 pres_jid_s.empty() ? std::string_view(pres_jid) : std::string_view(pres_jid_s),
-                room_password);
+                token_password);
             if (!ptr_channel) {
                 weechat_string_free_split(jids);
                 return WEECHAT_RC_ERROR;
@@ -117,6 +139,20 @@ int command__enter([[maybe_unused]] const void *pointer,
             {
                 text = argv_eol[pos_arg_offset];
                 ptr_channel->send_message(jid, text);
+            }
+
+            // XEP-0045 §16.7.2: invite right after the join presence.
+            if (is_invite_uri)
+            {
+                for (const auto &invitee : action_uri->invitees)
+                {
+                    auto inv_msg = stanza::message()
+                        .to(jid_bare_s)
+                        .mediated_invite(invitee, "");
+                    ptr_account->connection.send(inv_msg.build(ptr_account->context).get());
+                    ui->printf_network(fmt::format(
+                        "Mediated invite sent for {} to join {}", invitee, jid_bare_s));
+                }
             }
 
             if (!no_switch)
