@@ -89,9 +89,11 @@ void command__init()
     hook = weechat_hook_command(
         "enter",
         N_("enter an xmpp multi-user-chat (muc)"),
-        N_("<jid>|<xmpp: action URI>"),
+        N_("<jid>|<xmpp: action URI> [--history <maxstanzas>] [--history-maxchars <n>] [--history-seconds <n>] [--history-since <ISO8601>]"),
         N_("jid: muc to enter (or an XEP-0045 §16.7 xmpp: join/invite action URI)\n"
-           "--no-switch: join without switching to the room buffer (bookmark autojoin)"),
+           "--no-switch: join without switching to the room buffer (bookmark autojoin)\n"
+           "--history*: join history preferences (§7.2.14); without them, MAM-aware\n"
+           "            auto fallback applies (50 when the service lacks MAM, else 0)"),
         nullptr, &command__enter, nullptr, nullptr);
     if (!hook)
         weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /enter");
@@ -100,8 +102,9 @@ void command__init()
     hook = weechat_hook_command(
         "join",
         N_("join an xmpp multi-user-chat (muc) - IRC alias for /enter"),
-        N_("<jid>|<xmpp: action URI>"),
-        N_("jid: muc to join (or an XEP-0045 §16.7 xmpp: join/invite action URI)"),
+        N_("<jid>|<xmpp: action URI> [--history <maxstanzas>] [--history-maxchars <n>] [--history-seconds <n>] [--history-since <ISO8601>]"),
+        N_("jid: muc to join (or an XEP-0045 §16.7 xmpp: join/invite action URI)\n"
+           "--history*: join history preferences (§7.2.14)"),
         nullptr, &command__enter, nullptr, nullptr);
     if (!hook)
         weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /join");

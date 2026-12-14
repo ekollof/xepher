@@ -5717,6 +5717,22 @@ TEST_CASE("XEP-0045 join presence history preference")
         stanza_to_xml(env.ctx, fb.build(env.ctx).get());
     CHECK(fb_xml.contains("<history maxstanzas=\"50\"/>"));
     CHECK(fb_xml.contains("<password>secret</password>"));
+
+    // Full preferences: maxchars/seconds/since emitted only when set.
+    xmpp::muc_history_prefs prefs;
+    prefs.maxstanzas = 25;
+    prefs.maxchars = 100000;
+    prefs.seconds = 3600;
+    prefs.since = "2026-01-01T00:00:00Z";
+    auto full = stanza::presence().to("coven@chat.shakespeare.lit/hag66")
+        .from("hag66@shakespeare.lit/pda");
+    static_cast<stanza::xep0045::presence &>(full).muc_join("", prefs);
+    const std::string full_xml =
+        stanza_to_xml(env.ctx, full.build(env.ctx).get());
+    CHECK(full_xml.contains("maxstanzas=\"25\""));
+    CHECK(full_xml.contains("maxchars=\"100000\""));
+    CHECK(full_xml.contains("seconds=\"3600\""));
+    CHECK(full_xml.contains("since=\"2026-01-01T00:00:00Z\""));
 }
 
 TEST_CASE("parse_muc_action_uri parses XEP-0045 §16.7 join URIs")

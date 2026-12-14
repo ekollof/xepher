@@ -27,6 +27,16 @@ namespace xmpp {
     std::string_view account_nick,
     std::string_view account_jid);
 
+// XEP-0045 §7.2.14: join history preferences (<history/> attributes).
+// Negative numeric fields mean "unset"; maxstanzas -1 = auto (MAM-aware
+// fallback via muc_join_history_maxstanzas below).
+struct muc_history_prefs {
+    int maxstanzas = -1;
+    int maxchars = -1;
+    int seconds = -1;
+    std::string since; // ISO-8601 timestamp, empty = unset
+};
+
 // XEP-0045 §7.2.14: history preference for join presence. Returns 50 when
 // cached disco positively knows the room's conference service lacks MAM
 // (so server history is the only source); 0 otherwise (unknown or MAM
@@ -38,7 +48,8 @@ muc_join_history_maxstanzas(const weechat::account &account,
 // XEP-0045 §7.1: send directed join presence to pres_jid (room@conf/nick).
 void send_muc_join_presence(weechat::account &account,
                             std::string_view pres_jid,
-                            std::string_view room_password = {});
+                            std::string_view room_password = {},
+                            const muc_history_prefs &history = {});
 
 // Re-send join presence for every open MUC buffer (skips biboumi gateways).
 // Call after any reconnect — SM resume and full reconnect both drop MUC
@@ -50,7 +61,8 @@ void rejoin_open_mucs(weechat::account &account, std::string_view reason);
 [[nodiscard]] weechat::channel *join_muc_room(weechat::account &account,
                                               std::string_view room_bare,
                                               std::string_view pres_jid,
-                                              std::string_view room_password = {});
+                                              std::string_view room_password = {},
+                                              const muc_history_prefs &history = {});
 
 // XEP-0045 §16.7: xmpp: action URI for MUC join/invite, e.g.
 // xmpp:coven@chat.shakespeare.lit?join;password=cauldronburn or

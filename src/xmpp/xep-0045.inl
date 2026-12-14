@@ -12,6 +12,7 @@
 
 #include "util.hh"
 #include "node.hh"
+#include "xmpp/muc_join.hh" // xmpp::muc_history_prefs (§7.2.14)
 #pragma GCC visibility push(default)
 #include "ns.hh"
 #pragma GCC visibility pop
@@ -380,17 +381,23 @@ namespace stanza {
         //     the password is wrong or missing.
         // </x>
         struct join_x : virtual public spec {
-            // maxstanzas defaults to 0 (MAM catch-up is the sole history
-            // source, avoiding duplicates); callers raise it when the room
-            // service is known to lack MAM (§7.2.14 fallback).
-            explicit join_x(int maxstanzas = 0) : spec("x") {
+            // §7.2.14 history preferences: maxstanzas is always emitted
+            // (negative → 0, the MAM-first default); maxchars/seconds/since
+            // only when set.
+            explicit join_x(const xmpp::muc_history_prefs &prefs = {}) : spec("x") {
                 xmlns<jabber_org::protocol::muc>();
                 struct history_elem : virtual public spec {
-                    history_elem(int n) : spec("history") {
-                        attr("maxstanzas", std::to_string(n));
+                    history_elem(const xmpp::muc_history_prefs &p) : spec("history") {
+                        attr("maxstanzas", std::to_string(std::max(p.maxstanzas, 0)));
+                        if (p.maxchars >= 0)
+                            attr("maxchars", std::to_string(p.maxchars));
+                        if (p.seconds >= 0)
+                            attr("seconds", std::to_string(p.seconds));
+                        if (!p.since.empty())
+                            attr("since", p.since);
                     }
                 };
-                history_elem h(maxstanzas);
+                history_elem h(prefs);
                 child(h);
             }
             // XEP-0045 §7.1.4: optional room password for protected rooms.
@@ -473,7 +480,13 @@ namespace stanza {
             // With an explicit history preference (§7.2.14): maxstanzas
             // other than the MAM-first default of 0.
             presence& muc_join(std::string_view room_password, int history_maxstanzas) {
-                xep0045::join_x x(history_maxstanzas);
+                xmpp::muc_history_prefs prefs;
+                prefs.maxstanzas = history_maxstanzas;
+                return muc_join(room_password, prefs);
+            }
+            presence& muc_join(std::string_view room_password,
+                               const xmpp::muc_history_prefs &prefs) {
+                xep0045::join_x x(prefs);
                 if (!room_password.empty())
                     x.password(room_password);
                 child(x);

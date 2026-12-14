@@ -46,6 +46,7 @@
 #include "ui/picker.hh"
 #include "xmpp/embed.hh"
 #include "xmpp/notify_settings.hh"
+#include "xmpp/muc_join.hh" // xmpp::muc_history_prefs (§7.2.14)
 #include "xmpp/sticker_pack.hh"
 
 namespace xmpp { struct data_form; }
@@ -403,6 +404,7 @@ namespace weechat
             std::string password;
             std::string first_text;
             bool no_switch = false;
+            ::xmpp::muc_history_prefs history;
         };
         std::unordered_map<std::string, reserved_nick_query_info> reserved_nick_queries;
 

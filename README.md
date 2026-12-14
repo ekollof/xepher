@@ -1099,8 +1099,8 @@ in command history; the editor itself excludes its input from history.
 
 | Command | Description |
 |---------|-------------|
-| `/enter <jid>` | Join a MUC room |
-| `/join <jid>` | Alias for `/enter` |
+| `/enter <jid> [--history <maxstanzas>] [--history-maxchars <n>] [--history-seconds <n>] [--history-since <ISO8601>]` | Join a MUC room; `--history*` set join history preferences (XEP-0045 §7.2.14) |
+| `/join <jid> [--history <maxstanzas>] [--history-maxchars <n>] [--history-seconds <n>] [--history-since <ISO8601>]` | Alias for `/enter` |
 | `/open <jid>` | Open a direct chat (PM) |
 | `/query <jid> [msg]` | Alias for `/open` |
 | `/msg <text>` | Send a message to the current buffer |
@@ -1134,8 +1134,8 @@ only after the server acknowledges publication.
 
 | Command | Description |
 |---------|-------------|
-| `/enter <jid>` | Join a MUC room (creates it if it doesn't exist on the server) |
-| `/join <jid>` | Alias for `/enter` |
+| `/enter <jid> [--history <maxstanzas>] [--history-maxchars <n>] [--history-seconds <n>] [--history-since <ISO8601>]` | Join a MUC room (creates it if it doesn't exist on the server); `--history*` set join history preferences (XEP-0045 §7.2.14) |
+| `/join <jid> [--history <maxstanzas>] [--history-maxchars <n>] [--history-seconds <n>] [--history-since <ISO8601>]` | Alias for `/enter` |
 | `/create <room@server> [nick] [--reserved]` | Create a new MUC room (XEP-0045 §10.1). With `--reserved` the room is created locked so the owner can configure it via `/setmodes` / `/affiliation` / `/destroy` before letting anyone in. Without `--reserved` the room is unlocked with server defaults (instant room) as soon as the server signals status 201 |
 | `/kick <nick> [reason]` | Kick a user from the MUC (requires moderator role) |
 | `/ban <jid> [reason]` | Ban a user by JID (requires admin/owner role) |

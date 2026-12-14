@@ -925,7 +925,8 @@ bool weechat::connection::handle_disco_info_iq_event(xmpp_stanza_t *stanza)
             const std::string pres_jid = ::xmpp::muc_presence_jid(
                 pending.room_jid, discovered, account.nickname(), account.jid());
             auto *joined = ::xmpp::join_muc_room(
-                account, pending.room_jid, pres_jid, pending.password);
+                account, pending.room_jid, pres_jid, pending.password,
+                pending.history);
             if (joined && !pending.first_text.empty())
                 joined->send_message(pending.room_jid, pending.first_text);
             if (!pending.no_switch && joined && joined->buffer)

@@ -22,7 +22,10 @@ int command__enter([[maybe_unused]] const void *pointer,
 
     // Parse flags and positionals. --no-switch: join without /buffer (bookmark autoconnect).
     // --password / -k: join password-protected MUCs (XEP-0045 §7.1.4).
+    // --history[|-maxchars|-seconds|-since]: join history preferences (§7.2.14);
+    // without them the MAM-aware auto fallback applies.
     std::string room_password;
+    xmpp::muc_history_prefs history_prefs;
     bool no_switch = false;
     int jid_arg_index = -1;     // argv index of the room JID (may be comma-separated)
     int pos_arg_offset = -1;  // argv index of optional first message to send
@@ -47,6 +50,41 @@ int command__enter([[maybe_unused]] const void *pointer,
         if (a.starts_with("-k="))
         {
             room_password = std::string(a.substr(3));
+            continue;
+        }
+        auto history_flag_value = [&](std::string_view flag) -> std::optional<std::string> {
+            if (a == flag && i + 1 < argc)
+                return std::string(argv[++i]);
+            const std::string pfx = fmt::format("{}=", flag);
+            if (a.starts_with(pfx))
+                return std::string(a.substr(pfx.size()));
+            return std::nullopt;
+        };
+        bool consumed_history = false;
+        for (auto [flag, out] : std::array<std::pair<std::string_view, int *>, 3>{
+                 {{"--history", &history_prefs.maxstanzas},
+                  {"--history-maxchars", &history_prefs.maxchars},
+                  {"--history-seconds", &history_prefs.seconds}}})
+        {
+            if (auto v = history_flag_value(flag); v)
+            {
+                auto n = parse_int64(*v);
+                if (!n || *n < 0)
+                {
+                    ui->printf_error(fmt::format(
+                        "{}: /join: {} expects a non-negative integer (got '{}')",
+                        WEECHAT_XMPP_PLUGIN_NAME, flag, *v));
+                    return WEECHAT_RC_OK;
+                }
+                *out = static_cast<int>(*n);
+                consumed_history = true;
+            }
+        }
+        if (consumed_history)
+            continue;
+        if (auto v = history_flag_value("--history-since"); v)
+        {
+            history_prefs.since = *v;
             continue;
         }
         if (jid_arg_index < 0)
@@ -116,7 +154,7 @@ int command__enter([[maybe_unused]] const void *pointer,
                 // (account nick fallback on error/empty result).
                 const std::string qid = stanza::uuid(ptr_account->context);
                 ptr_account->reserved_nick_queries[qid] =
-                    {jid_bare_s, token_password, first_text, no_switch};
+                    {jid_bare_s, token_password, first_text, no_switch, history_prefs};
                 ptr_account->connection.send(
                     stanza::iq().type("get").id(qid).from(ptr_account->jid()).to(jid_bare_s)
                         .xep0030().query(stanza::xep0030::query("x-roomuser-item"))
@@ -127,7 +165,7 @@ int command__enter([[maybe_unused]] const void *pointer,
             ptr_channel = xmpp::join_muc_room(
                 *ptr_account, jid_bare_s,
                 pres_jid_s.empty() ? std::string_view(pres_jid) : std::string_view(pres_jid_s),
-                token_password);
+                token_password, history_prefs);
             if (!ptr_channel) {
                 weechat_string_free_split(jids);
                 return WEECHAT_RC_ERROR;
