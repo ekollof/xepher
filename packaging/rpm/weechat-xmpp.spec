@@ -1,7 +1,7 @@
 %global debug_package %{nil}
 
 Name:           xepher
-Version:        1.1.1
+Version:        1.2.0
 Release:        1%{?dist}
 Summary:        Xepher — WeeChat plugin for XMPP/Jabber protocol
 
@@ -72,6 +72,22 @@ install -D -m 0755 xmpp.so %{buildroot}%{_libdir}/weechat/plugins/xmpp.so
 %{_libdir}/weechat/plugins/xmpp.so
 
 %changelog
+* Mon Dec 14 2026 Emiel Kollof <emiel@kollof.nl> - 1.2.0-1
+- Complete XEP-0045 client surface: /convert, registration approval
+  (/register-approve|deny), /room-presence with persistence, join-history
+  fallback and explicit preferences, occupant/muc#rooms disco queries
+- Add /presence broadcast show/status with account priority option
+- XEP-0080: publish civil/venue/sensor geoloc fields; render received
+  geoloc, mood and activity PEP events
+- XEP-0449 sticker packs: browse/import/create/send/delete, descs.tsv
+  overrides, moxxmpp-aligned pack hash; feed gallery profile (§5.3)
+- XEP-0492: preserve identity-scoped notify elements, resolve by
+  specificity; XEP-0448: try all sources, verify ciphertext hashes
+- XEP-0454 embedded thumbnails on ESFS send; XEP-0297 /forward to a JID
+- XEP-0158 registration CAPTCHA BoB images in the form editor
+- MUC OMEMO fixes: encode dedupe, local echo, devicelist re-announce,
+  fail-closed ESFS; DOAP now complete for all implemented XEPs
+
 * Thu Oct 29 2026 Emiel Kollof <emiel@kollof.nl> - 1.1.1-1
 - Keep package builds on Clang when RPM or Alpine export g++
 - Add SASL ANONYMOUS login (/account add --anon, XEP-0175)

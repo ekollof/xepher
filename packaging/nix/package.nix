@@ -24,7 +24,7 @@
 # developed and released with Clang.
 clangStdenv.mkDerivation {
   pname = "xepher";
-  version = "1.1.1";
+  version = "1.2.0";
 
   inherit src;
 
