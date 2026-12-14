@@ -5112,6 +5112,17 @@ TEST_CASE("XEP-0449 pack id computation")
         "Be cute or be cynical, this little kitten works both ways.", items);
     CHECK(id3 != id1);
     CHECK(full3 != full1);
+
+    // Exact anchor: spec Example 2 data (sha-256 only) under the moxxmpp
+    // reference algorithm. (The example's printed id in the spec does not
+    // reproduce under §4.3.2 as implemented by moxxmpp or here.)
+    xmpp::sticker_pack_item ea = a;
+    ea.hashes = {{"sha-256", "0AdP8lJOWJrugSKOIAqfEKqFatIpG5JBCjjxY253ojQ="}};
+    auto [eid, efull] = xmpp::compute_pack_id("Marsey the Cat",
+        "Be cute or be cynical, this little kitten works both ways.",
+        std::vector<xmpp::sticker_pack_item>{ea, b});
+    CHECK(eid == "N6zJI4PTGfFfSJbwakmBihwB");
+    CHECK(efull.size() == 44);
 }
 
 TEST_CASE("XEP-0080 geoloc parse and summary")

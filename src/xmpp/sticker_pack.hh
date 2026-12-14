@@ -55,7 +55,9 @@ namespace xmpp {
 
     // XEP-0449 §4.3.2 pack id: canonical Meta+Stickers string hashed with
     // SHA-256; returns {first-144-bit Base64 id (24 chars), full Base64 hash}.
-    // Only sha-256 item hashes participate (all stickers share one algorithm).
+    // Mirrors the moxxmpp reference implementation: both meta elements are
+    // always encoded and every <hash> of each sticker participates (sorted).
+    // (The spec's Example 2 id does not reproduce under this algorithm.)
     [[nodiscard]] XMPP_TEST_EXPORT std::pair<std::string, std::string>
     compute_pack_id(std::string_view name, std::string_view summary,
                     const std::vector<sticker_pack_item> &items);

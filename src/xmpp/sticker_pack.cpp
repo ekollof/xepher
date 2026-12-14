@@ -190,10 +190,10 @@ namespace xmpp {
             s += kRS;
             return s;
         };
-        if (!name.empty())
-            meta_elems.push_back(meta_elem("name", name));
-        if (!summary.empty())
-            meta_elems.push_back(meta_elem("summary", summary));
+        // Reference implementations (moxxmpp) always encode both meta
+        // elements, even when the summary (or name) is empty.
+        meta_elems.push_back(meta_elem("name", name));
+        meta_elems.push_back(meta_elem("summary", summary));
         std::ranges::sort(meta_elems);
 
         std::vector<std::string> item_strs;
@@ -204,8 +204,6 @@ namespace xmpp {
             std::vector<std::string> hash_parts;
             for (const auto &[algo, b64] : it.hashes)
             {
-                if (algo != "sha-256")
-                    continue;
                 std::string h = field(algo);
                 h += field(b64);
                 h += kRS;
