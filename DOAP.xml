@@ -771,7 +771,7 @@
         <xmpp:xep rdf:resource='https://xmpp.org/extensions/xep-0297.html' />
         <xmpp:status>complete</xmpp:status>
         <xmpp:version>1.0</xmpp:version>
-        <xmpp:note xml:lang='en'>Forwarded Messages - receive: unwraps &lt;forwarded&gt; for Message Carbons and MAM results; send: /forward [n] forwards a recent buffer message wrapped in &lt;forwarded&gt; (reconstructed from the buffer line: sender, body, &lt;delay&gt; timestamp, ids; rich payloads are not copied)</xmpp:note>
+        <xmpp:note xml:lang='en'>Forwarded Messages - receive: unwraps &lt;forwarded&gt; for Message Carbons and MAM results; send: /forward [&lt;jid&gt;] [n] forwards a recent buffer message wrapped in &lt;forwarded&gt; to this chat or a target JID (existing channel, new PM, or joined-room occupant; reconstructed from the buffer line: sender, body, &lt;delay&gt; timestamp, ids; rich payloads are not copied)</xmpp:note>
       </xmpp:SupportedXep>
     </implements>
 

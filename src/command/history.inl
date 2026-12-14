@@ -398,8 +398,132 @@ int command__edit_to(const void *pointer, void *data,
     return WEECHAT_RC_OK;
 }
 
-// /forward [n] — XEP-0297: forward a recent buffer message into this chat.
-// No args: picker of the last 20 non-retracted messages (any sender).
+struct forward_target {
+    weechat::channel *channel = nullptr;
+    std::string to;
+    std::string type; // "chat" | "groupchat"
+};
+
+// Resolve a /forward target JID: an existing channel, a MUC occupant full
+// JID (room must already be joined), or a freshly created PM channel
+// (mirrors /open). Nullopt when an occupant target's room is not joined.
+static std::optional<forward_target>
+resolve_forward_target(weechat::account *account,
+                       weechat::channel *source_ch, std::string_view target)
+{
+    std::string full(target);
+    if (!full.contains('@') && source_ch
+        && source_ch->type == weechat::channel::chat_type::MUC)
+        full = fmt::format("{}/{}", source_ch->name, target);
+
+    const ::jid parsed(nullptr, full);
+    const std::string bare = parsed.bare.empty() ? full : parsed.bare;
+
+    if (!parsed.resource.empty())
+    {
+        auto it = account->channels.find(bare);
+        if (it != account->channels.end()
+            && it->second.type == weechat::channel::chat_type::MUC)
+            return forward_target{&it->second, full, "chat"};
+        return std::nullopt;
+    }
+    if (auto it = account->channels.find(bare); it != account->channels.end())
+    {
+        auto &ch = it->second;
+        return forward_target{&ch, bare,
+            ch.type == weechat::channel::chat_type::MUC ? "groupchat" : "chat"};
+    }
+    // New PM channel (mirrors /open): MAM reset + directed presence + devicelist.
+    account->mam_cache_set_last_timestamp(bare, 0);
+    auto open_pres = stanza::presence().to(bare).from(account->jid());
+    account->connection.send(open_pres.build(account->context).get());
+    auto [it_ch, _ins] = account->channels.emplace(
+        std::make_pair(std::string(bare),
+                       weechat::channel{*account,
+                                        weechat::channel::chat_type::PM,
+                                        bare, bare}));
+    if (account->omemo)
+        account->omemo.request_axolotl_devicelist(*account, bare);
+    return forward_target{&it_ch->second, bare, "chat"};
+}
+
+static void send_forwarded_message(weechat::account *ptr_account,
+                                   weechat::channel *source_ch,
+                                   struct t_gui_buffer *buffer,
+                                   const forward_target &target,
+                                   const msg_entry &m)
+{
+    auto ui = weechat::UiPort::for_buffer(buffer);
+    if (m.body.empty())
+    {
+        ui->printf_error(fmt::format(
+            "{}: selected message has no text to forward",
+            WEECHAT_XMPP_PLUGIN_NAME));
+        return;
+    }
+    const bool is_muc = source_ch->type == weechat::channel::chat_type::MUC;
+    const char *inner_type = is_muc ? "groupchat" : "chat";
+
+    const std::string inner_from =
+        is_muc ? fmt::format("{}/{}", source_ch->name, m.nick)
+        : m.from_self ? ptr_account->jid()
+                      : std::string(source_ch->name);
+    const std::string inner_to =
+        is_muc || m.from_self
+            ? std::string(source_ch->name)
+            : ::jid(nullptr, ptr_account->jid()).bare;
+
+    auto inner = stanza::message()
+        .type(inner_type)
+        .from(inner_from)
+        .to(inner_to);
+    if (!m.id.empty())
+        inner.id(m.id);
+    inner.body(m.body);
+    if (m.date > 0)
+    {
+        struct delay_el : stanza::spec {
+            delay_el(std::string_view stamp) : spec("delay") {
+                xmlns<urn::xmpp::delay>();
+                attr("stamp", stamp);
+            }
+        };
+        inner.child(delay_el{
+            fmt::format("{:%Y-%m-%dT%H:%M:%SZ}", fmt::gmtime(m.date))});
+    }
+
+    const std::string uuid = stanza::uuid(ptr_account->context);
+    const std::string origin_uuid = stanza::uuid(ptr_account->context);
+    auto msg_s = stanza::message()
+        .type(target.type)
+        .to(target.to)
+        .id(uuid)
+        .body(m.body);
+    msg_s.forwarded(inner);
+    msg_s.store();
+    msg_s.origin_id(stanza::xep0359::origin_id(origin_uuid));
+    ptr_account->connection.send(msg_s.build(ptr_account->context).get());
+
+    if (target.channel == source_ch)
+    {
+        // Local echo in the same chat (mirrors /reply).
+        const std::string prefix = reply_display_prefix(ptr_account, source_ch);
+        const std::string tags = is_muc
+            ? fmt::format("xmpp_message,message,nick_{},notify_none,self_msg,log1,id_{},origin_id_{}",
+                          source_ch->own_nick(), origin_uuid, origin_uuid)
+            : fmt::format("xmpp_message,message,private,notify_none,self_msg,log1,id_{},origin_id_{}",
+                          origin_uuid, origin_uuid);
+        ui->printf_date_tags(0, tags.c_str(), fmt::format("{}\t{}", prefix, m.body));
+    }
+    else
+    {
+        ui->printf_network(fmt::format("Forwarded message to {}", target.to));
+    }
+}
+
+// /forward [n|<jid> [n]] — XEP-0297: forward a recent buffer message.
+// No args: picker of the last 20 non-retracted messages (any sender),
+// forwarded into this chat (or to <jid> when given).
 // /forward <n>: forward the n-th newest message (1 = newest) immediately.
 // The wrapped stanza is reconstructed from the buffer line (sender, body,
 // timestamp, ids); rich payloads (files, reactions) are not copied.
@@ -453,79 +577,74 @@ int command__forward(const void *pointer, void *data,
         return WEECHAT_RC_OK;
     }
 
-    auto do_forward = [ptr_account, ptr_channel, buffer](const msg_entry &m) {
-        auto ui = weechat::UiPort::for_buffer(buffer);
-        if (m.body.empty())
-        {
-            ui->printf_error(fmt::format(
-                "{}: selected message has no text to forward",
-                WEECHAT_XMPP_PLUGIN_NAME));
-            return;
-        }
-        const bool is_muc = ptr_channel->type == weechat::channel::chat_type::MUC;
-        const char *type = is_muc ? "groupchat" : "chat";
-
-        const std::string inner_from =
-            is_muc ? fmt::format("{}/{}", ptr_channel->name, m.nick)
-            : m.from_self ? ptr_account->jid()
-                          : std::string(ptr_channel->name);
-        const std::string inner_to =
-            is_muc || m.from_self
-                ? std::string(ptr_channel->name)
-                : ::jid(nullptr, ptr_account->jid()).bare;
-
-        auto inner = stanza::message()
-            .type(type)
-            .from(inner_from)
-            .to(inner_to);
-        if (!m.id.empty())
-            inner.id(m.id);
-        inner.body(m.body);
-        if (m.date > 0)
-        {
-            struct delay_el : stanza::spec {
-                delay_el(std::string_view stamp) : spec("delay") {
-                    xmlns<urn::xmpp::delay>();
-                    attr("stamp", stamp);
-                }
-            };
-            inner.child(delay_el{
-                fmt::format("{:%Y-%m-%dT%H:%M:%SZ}", fmt::gmtime(m.date))});
-        }
-
-        const std::string uuid = stanza::uuid(ptr_account->context);
-        const std::string origin_uuid = stanza::uuid(ptr_account->context);
-        auto msg_s = stanza::message()
-            .type(type)
-            .to(ptr_channel->name)
-            .id(uuid)
-            .body(m.body);
-        msg_s.forwarded(inner);
-        msg_s.store();
-        msg_s.origin_id(stanza::xep0359::origin_id(origin_uuid));
-        ptr_account->connection.send(msg_s.build(ptr_account->context).get());
-
-        // Local echo (mirrors /reply).
-        const std::string prefix = reply_display_prefix(ptr_account, ptr_channel);
-        const std::string tags = is_muc
-            ? fmt::format("xmpp_message,message,nick_{},notify_none,self_msg,log1,id_{},origin_id_{}",
-                          ptr_channel->own_nick(), origin_uuid, origin_uuid)
-            : fmt::format("xmpp_message,message,private,notify_none,self_msg,log1,id_{},origin_id_{}",
-                          origin_uuid, origin_uuid);
-        ui->printf_date_tags(0, tags.c_str(), fmt::format("{}\t{}", prefix, m.body));
-    };
-
+    // Optional target: /forward <jid> [n]; bare /forward [n] = this chat.
+    std::string target_arg;
+    int want_n = 0;
     if (argc >= 2)
     {
-        auto idx = parse_int64(argv[1]);
-        if (!idx || *idx < 1 || static_cast<size_t>(*idx) > entries.size())
+        const std::string_view first(argv[1]);
+        const bool first_is_number =
+            parse_int64(first) && !first.contains('@');
+        if (first_is_number && argc == 2)
+        {
+            want_n = static_cast<int>(*parse_int64(first));
+            if (want_n < 1)
+            {
+                ui->printf_error(fmt::format(
+                    "{}: usage: /forward [<jid>] [1..{}]",
+                    WEECHAT_XMPP_PLUGIN_NAME, entries.size()));
+                return WEECHAT_RC_OK;
+            }
+        }
+        else
+        {
+            target_arg = std::string(first);
+            if (argc >= 3)
+            {
+                auto n = parse_int64(argv[2]);
+                if (!n || *n < 1)
+                {
+                    ui->printf_error(fmt::format(
+                        "{}: usage: /forward [<jid>] [1..{}]",
+                        WEECHAT_XMPP_PLUGIN_NAME, entries.size()));
+                    return WEECHAT_RC_OK;
+                }
+                want_n = static_cast<int>(*n);
+            }
+        }
+    }
+
+    auto resolve_target = [&]() -> std::optional<forward_target> {
+        if (target_arg.empty())
+        {
+            return forward_target{
+                ptr_channel, std::string(ptr_channel->name),
+                ptr_channel->type == weechat::channel::chat_type::MUC
+                    ? "groupchat" : "chat"};
+        }
+        auto t = resolve_forward_target(ptr_account, ptr_channel, target_arg);
+        if (!t)
         {
             ui->printf_error(fmt::format(
-                "{}: usage: /forward [1..{}]",
+                "{}: /forward: cannot resolve target '{}' "
+                "(occupant targets require the room to be joined)",
+                WEECHAT_XMPP_PLUGIN_NAME, target_arg));
+        }
+        return t;
+    };
+
+    if (want_n > 0)
+    {
+        if (static_cast<size_t>(want_n) > entries.size())
+        {
+            ui->printf_error(fmt::format(
+                "{}: usage: /forward [<jid>] [1..{}]",
                 WEECHAT_XMPP_PLUGIN_NAME, entries.size()));
             return WEECHAT_RC_OK;
         }
-        do_forward(entries[static_cast<size_t>(*idx) - 1]);
+        if (auto t = resolve_target())
+            send_forwarded_message(ptr_account, ptr_channel, buffer, *t,
+                                   entries[static_cast<size_t>(want_n) - 1]);
         return WEECHAT_RC_OK;
     }
 
@@ -543,13 +662,44 @@ int command__forward(const void *pointer, void *data,
         "xmpp.picker.forward",
         "Forward message  (XEP-0297)",
         std::move(picker_entries),
-        [buf = buffer, el = std::move(entries), fwd = do_forward](
-            std::string_view selected) {
-            (void) buf;
+        [buf = buffer, acc_name = std::string(ptr_account->name),
+         src_id = std::string(ptr_channel->id), tgt = target_arg,
+         el = std::move(entries)](std::string_view selected) {
             int n = 0;
             std::from_chars(selected.data(), selected.data() + selected.size(), n);
-            if (n >= 1 && static_cast<size_t>(n) <= el.size())
-                fwd(el[static_cast<size_t>(n) - 1]);
+            if (n < 1 || static_cast<size_t>(n) > el.size())
+                return;
+            auto acc_it = weechat::accounts.find(acc_name);
+            if (acc_it == weechat::accounts.end())
+                return;
+            auto *acc = &acc_it->second;
+            auto ch_it = acc->channels.find(src_id);
+            if (ch_it == acc->channels.end())
+                return;
+            auto *src_ch = &ch_it->second;
+
+            forward_target t;
+            if (tgt.empty())
+            {
+                t = {src_ch, std::string(src_ch->name),
+                     src_ch->type == weechat::channel::chat_type::MUC
+                         ? "groupchat" : "chat"};
+            }
+            else
+            {
+                auto resolved = resolve_forward_target(acc, src_ch, tgt);
+                if (!resolved)
+                {
+                    weechat::UiPort::for_buffer(buf)->printf_error(fmt::format(
+                        "{}: /forward: cannot resolve target '{}' "
+                        "(occupant targets require the room to be joined)",
+                        WEECHAT_XMPP_PLUGIN_NAME, tgt));
+                    return;
+                }
+                t = *resolved;
+            }
+            send_forwarded_message(acc, src_ch, buf, t,
+                                   el[static_cast<size_t>(n) - 1]);
         },
         picker_t::close_cb{},
         buffer);

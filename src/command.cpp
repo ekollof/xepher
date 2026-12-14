@@ -545,9 +545,12 @@ void command__init()
 
     hook = weechat_hook_command(
         "forward",
-        N_("forward a recent message into this chat (XEP-0297)"),
-        N_("[n]"),
-        N_("Without arguments: picker of the last 20 messages in this buffer.\n"
+        N_("forward a recent message (XEP-0297)"),
+        N_("[<jid>] [<n>]"),
+        N_("Without arguments: picker of the last 20 messages in this buffer,\n"
+           "forwarded into this chat.\n"
+           "With a JID: forward to that JID instead (existing channel, new PM\n"
+           "channel, or room/nick occupant JID — room must be joined).\n"
            "With n: forward the n-th newest message (1 = newest) immediately.\n"
            "The wrapped stanza is reconstructed from the buffer line\n"
            "(sender, body, timestamp, ids); rich payloads are not copied."),
