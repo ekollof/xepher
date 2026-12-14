@@ -14,6 +14,7 @@
 #   title:
 #   geoloc: 48.171761,-3.3667986
 #   geoloc_text: Brittany, France
+#   gallery: true
 #   ---
 #
 #   Body text here…
@@ -21,7 +22,8 @@
 # Fill in a title to add an Atom <title> headline.  Leave it blank (or delete
 # the frontmatter entirely) to publish body-only — the text goes into
 # <content type='text'> with no separate headline, which is the correct format
-# for Movim social/microblog posts.
+# for Movim social/microblog posts.  Set gallery: true (with a
+# {{ embed ... }} in the body) to publish a gallery item instead (XEP-0472 §5.3).
 #
 # For replies the frontmatter is omitted — comments don't have headlines.
 #
@@ -42,7 +44,7 @@ import weechat
 
 SCRIPT_NAME = "feed_compose"
 SCRIPT_AUTHOR = "Xepher"
-SCRIPT_VERSION = "1.3.0"
+SCRIPT_VERSION = "1.4.0"
 SCRIPT_LICENSE = "MIT"
 SCRIPT_DESC = "Compose /feed posts and replies in $EDITOR, then populate the input bar"
 
@@ -55,6 +57,7 @@ _FRONTMATTER_RE = re.compile(r"^\s*---\s*\n(.*?)\n---\s*\n?", re.DOTALL)
 _TITLE_RE = re.compile(r"^title\s*:\s*(.*)$", re.MULTILINE)
 _GEOLOC_RE = re.compile(r"^geoloc\s*:\s*(.*)$", re.MULTILINE)
 _GEOLOC_TEXT_RE = re.compile(r"^geoloc_text\s*:\s*(.*)$", re.MULTILINE)
+_GALLERY_RE = re.compile(r"^gallery\s*:\s*(.*)$", re.MULTILINE)
 
 
 # ---------------------------------------------------------------------------
@@ -89,22 +92,24 @@ def _initial_content(initial_body: str = "", is_reply: bool = False) -> str:
     """
     if is_reply:
         return initial_body if initial_body else ""
-    return f"---\ntitle: \ngeoloc: \ngeoloc_text: \n---\n\n{initial_body}"
+    return f"---\ntitle: \ngeoloc: \ngeoloc_text: \ngallery: \n---\n\n{initial_body}"
 
 
-def _parse_content(raw: str) -> tuple[str, str, str, str]:
+def _parse_content(raw: str) -> tuple[str, str, str, bool, str]:
     """
-    Parse raw editor content into (title, geoloc, geoloc_text, body).
+    Parse raw editor content into (title, geoloc, geoloc_text, gallery, body).
 
     Strips YAML frontmatter if present and extracts the `title:`,
-    `geoloc:` (lat,lon) and `geoloc_text:` fields.  Returns all fields
-    stripped of leading/trailing whitespace.  An empty or absent title
-    means no <title> element will be emitted; an empty geoloc means the
-    post is not geotagged (XEP-0472 §4.6.3).
+    `geoloc:` (lat,lon), `geoloc_text:` and `gallery:` (true/false) fields.
+    Returns all fields stripped of leading/trailing whitespace.  An empty
+    or absent title means no <title> element will be emitted; an empty
+    geoloc means the post is not geotagged (XEP-0472 §4.6.3); gallery
+    publishes as a §5.3 gallery item (requires an embed in the body).
     """
     title = ""
     geoloc = ""
     geoloc_text = ""
+    gallery = False
     body = raw
 
     m = _FRONTMATTER_RE.match(raw)
@@ -120,13 +125,16 @@ def _parse_content(raw: str) -> tuple[str, str, str, str]:
         gm = _GEOLOC_TEXT_RE.search(fm_block)
         if gm:
             geoloc_text = gm.group(1).strip()
+        gm = _GALLERY_RE.search(fm_block)
+        if gm:
+            gallery = gm.group(1).strip().lower() in ("true", "yes", "1")
 
     body = body.strip()
-    return title, geoloc, geoloc_text, body
+    return title, geoloc, geoloc_text, gallery, body
 
 
 def _build_input(buf: str, title: str, geoloc: str, geoloc_text: str,
-                 body: str, reply_id: str = "") -> str:
+                 gallery: bool, body: str, reply_id: str = "") -> str:
     """Return the full string to place in the input bar."""
     buf_type = weechat.buffer_get_string(buf, "localvar_type")
     remote_jid = weechat.buffer_get_string(buf, "localvar_remote_jid")
@@ -138,6 +146,9 @@ def _build_input(buf: str, title: str, geoloc: str, geoloc_text: str,
     geoloc_flag = f"--geoloc {geoloc} " if geoloc else ""
     geoloc_text_flag = f"--geoloc-text {geoloc_text} " if geoloc and geoloc_text else ""
     title_flag = geoloc_flag + geoloc_text_flag + title_flag
+    # --gallery is an argv token consumed by the C++ post parser before the
+    # body (unlike the body-prefix flags above); posts only, never replies.
+    gallery_flag = "--gallery " if gallery and not reply_id else ""
 
     if reply_id:
         if buf_type == "feed" and remote_jid:
@@ -149,9 +160,9 @@ def _build_input(buf: str, title: str, geoloc: str, geoloc_text: str,
 
     if buf_type == "feed" and remote_jid:
         service, _, node = remote_jid.partition("/")
-        return f"/feed post {service} {node} {title_flag}-- {body}"
+        return f"/feed post {service} {node} {gallery_flag}{title_flag}-- {body}"
 
-    return f"/feed post {title_flag}-- {body}"
+    return f"/feed post {gallery_flag}{title_flag}-- {body}"
 
 
 def _finish(buf: str, path: str, reply_id: str, mouse_was_on: bool) -> None:
@@ -174,7 +185,7 @@ def _finish(buf: str, path: str, reply_id: str, mouse_was_on: bool) -> None:
         except OSError:
             pass
 
-    title, geoloc, geoloc_text, body = _parse_content(raw)
+    title, geoloc, geoloc_text, gallery, body = _parse_content(raw)
 
     if not body:
         weechat.prnt(buf, f"{SCRIPT_NAME}: empty content, cancelled")
@@ -183,7 +194,7 @@ def _finish(buf: str, path: str, reply_id: str, mouse_was_on: bool) -> None:
         weechat.command(buf, "/redraw")
         return
 
-    cmd = _build_input(buf, title, geoloc, geoloc_text, body, reply_id)
+    cmd = _build_input(buf, title, geoloc, geoloc_text, gallery, body, reply_id)
     weechat.buffer_set(buf, "input", cmd)
     weechat.buffer_set(buf, "input_pos", str(len(cmd)))
     weechat.command(buf, "/redraw")
