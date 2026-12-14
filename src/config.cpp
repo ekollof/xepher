@@ -50,6 +50,7 @@ bool account_read_cb(weechat::config_section& /* section */,
             std::ref(account->option_pgp_path),
             std::ref(account->option_pgp_keyid),
             std::ref(account->option_pgp_keys),
+            std::ref(account->option_priority),
         };
 
         if (!account->reloading_from_config++)
@@ -75,11 +76,14 @@ bool account_read_cb(weechat::config_section& /* section */,
         if (option_id == "pgp_path") rc &= rc_ok(account->option_pgp_path = value);
         if (option_id == "pgp_keyid") rc &= rc_ok(account->option_pgp_keyid = value);
         if (option_id == "pgp_keys") rc &= rc_ok(account->option_pgp_keys = value);
+        if (option_id == "priority") rc &= rc_ok(account->option_priority = value);
 
         // After modulo, counter is 0 when all expected options are loaded
-        // But for old configs without pgp_keys, counter stops at 9
-        // Trigger autoconnect after last known option (9) or when counter completes (0)
-        if (!account->reloading_from_config || account->reloading_from_config == 9)
+        // But for old configs without pgp_keys, counter stops at 9;
+        // without priority, it stops at 10.
+        // Trigger autoconnect after last known option (9/10) or when counter completes (0)
+        if (!account->reloading_from_config || account->reloading_from_config == 9
+            || account->reloading_from_config == 10)
         {
             account->load_pgp_keys();
             bool ac_global = std::stoul(std::unique_ptr<char, decltype(free)*>(

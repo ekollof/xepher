@@ -911,6 +911,8 @@ namespace weechat
         void resource(std::string resource) { this->option_resource = resource; }
         std::string_view status() { return this->option_status.string(); }
         void status(std::string status) { this->option_status = status; }
+        int priority() { return this->option_priority.integer(); }
+        void priority(int p) { this->option_priority = fmt::format("{}", p); }
         std::string_view presence_show() const { return presence_show_; }
         void presence_show(std::string show) { presence_show_ = std::move(show); }
         std::string_view pgp_path() { return this->option_pgp_path.string(); }

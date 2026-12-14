@@ -120,6 +120,8 @@ int command__presence(const void *pointer, void *data,
     pres.child(caps_spec(cap_hash ? cap_hash->c_str() : ""));
     if (!show.empty())
         pres.show(show);
+    if (ptr_account->priority() != 0)
+        pres.priority(ptr_account->priority());
     if (!status.empty())
         pres.status(status);
     ptr_account->connection.send(pres.build(ptr_account->context).get());

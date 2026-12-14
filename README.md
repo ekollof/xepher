@@ -1498,7 +1498,7 @@ switch). Use `/enter` or `/join` manually to join and switch to the room buffer.
 | Command | Description |
 |---------|-------------|
 | `/ping [jid]` | Send XMPP ping (XEP-0199) |
-| `/presence [available\|chat\|away\|xa\|dnd] [status...]` | Set broadcast presence show/status (status persisted; show re-applied on reconnect) |
+| `/presence [available\|chat\|away\|xa\|dnd] [status...]` | Set broadcast presence show/status (status persisted; show re-applied on reconnect). Presence priority via account option `priority` (`/set xmpp.account.<name>.priority <n>`, −128…127, default 0 = omitted) |
 | `/mood [mood [text]]` | Publish mood via PEP (XEP-0107); contacts' mood events render in the account buffer |
 | `/geoloc <lat,lon> [--locality X] [--region Y] [--country Z] [--countrycode CC] [--postalcode PC] [--venue V] [--building B] [--floor F] [--room R] [--street S] [--name N] [--accuracy M] [--area A] [--regioncode RC] [--description D] [--alt AL] [--altaccuracy AA] [--bearing B] [--speed S] [--datum DA] [--tzo TZ] [--uri U] [description...]` | Publish your location via PEP (XEP-0080; includes timestamp). Contacts' geoloc PEP events render as a one-line summary in the account buffer |
 | `/geoloc off` | Stop publishing location (empty `<geoloc/>`) |

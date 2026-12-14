@@ -574,6 +574,7 @@ weechat::account::account(config_file& config_file, const std::string name)
     this->autoconnect(config_file.configuration.account_default.option_autoconnect.string().data());
     this->resource(config_file.configuration.account_default.option_resource.string().data());
     this->status(config_file.configuration.account_default.option_status.string().data());
+    this->priority(config_file.configuration.account_default.option_priority.integer());
     this->pgp_path(config_file.configuration.account_default.option_pgp_path.string().data());
     this->pgp_keyid(config_file.configuration.account_default.option_pgp_keyid.string().data());
     

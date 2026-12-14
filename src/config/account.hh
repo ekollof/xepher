@@ -95,6 +95,12 @@ namespace weechat
                               [&](config_option&, const char *) { return true; },
                               [&](config_option&) {},
                               [&](config_option&) {})
+            , option_priority(config_file, section_account,
+                              fmt::format("{0}.{1} << xmpp.account_default.{1}", name, "priority"),
+                              "integer", "XMPP Presence Priority", nullptr, -128, 127, "0", "0", false,
+                              [&](config_option&, const char *) { return true; },
+                              [&](config_option&) {},
+                              [&](config_option&) {})
         {
         }
 
@@ -152,6 +158,11 @@ namespace weechat
                               [&](config_option&, const char *) { return true; },
                               [&](config_option&) {},
                               [&](config_option&) {})
+            , option_priority(config_file, section_account_default,
+                              "priority", "integer", "XMPP Presence Priority", nullptr, -128, 127, "0", "0", false,
+                              [&](config_option&, const char *) { return true; },
+                              [&](config_option&) {},
+                              [&](config_option&) {})
         {
         }
 
@@ -167,6 +178,7 @@ namespace weechat
         config_option option_pgp_path;
         config_option option_pgp_keyid;
         config_option option_pgp_keys;
+        config_option option_priority;
 
         bool read(const char *, const char *);
         bool write();

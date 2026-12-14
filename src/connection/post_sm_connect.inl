@@ -39,6 +39,10 @@ void weechat::connection::run_post_connect_setup(bool resumed_session)
                 show_spec(std::string_view s) : spec("show") { text(s); }
             } show_ch(account.presence_show());
 
+            struct priority_spec : stanza::spec {
+                priority_spec(int p) : spec("priority") { text(fmt::format("{}", p)); }
+            } priority_ch(account.priority());
+
             // XEP-0153: vCard-Based Avatars — broadcast own photo hash in presence
             weechat::user *self_user = weechat::user::search(&account, account.jid().data());
             struct vcard_x_spec : stanza::spec {
@@ -87,6 +91,8 @@ void weechat::connection::run_post_connect_setup(bool resumed_session)
                 } pres(account.jid(), caps_ch, status_ch, vcard_ch, pgp_ch);
                 if (!account.presence_show().empty())
                     pres.child(show_ch);
+                if (account.priority() != 0)
+                    pres.child(priority_ch);
                 this->send(pres.build(account.context).get());
             }
             else
@@ -94,6 +100,8 @@ void weechat::connection::run_post_connect_setup(bool resumed_session)
                 initial_presence pres(account.jid(), caps_ch, status_ch, vcard_ch);
                 if (!account.presence_show().empty())
                     pres.child(show_ch);
+                if (account.priority() != 0)
+                    pres.child(priority_ch);
                 this->send(pres.build(account.context).get());
             }
         }
