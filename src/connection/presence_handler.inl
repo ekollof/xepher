@@ -314,6 +314,12 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
         bool presence_is_self = false;
         bool saw_removal_status = false;
         std::string self_real_jid_storage;
+        const std::string removal_nick = pres.from ? pres.from->resource : std::string{};
+        std::string removal_reason;
+        if (!x.items.empty() && !x.items.front().reason.empty())
+            removal_reason = x.items.front().reason;
+        else if (pres.status)
+            removal_reason = *pres.status;
         for (int status : x.statuses)
         {
             switch (status)
@@ -643,7 +649,10 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                     saw_removal_status = true;
                     if (channel)
                     {
-                        std::string msg = fmt::format("[!]\t{}Removed by service (error)", weechat::RuntimePort::default_runtime().xmpp_color("gray").c_str());
+                        std::string msg = fmt::format("[!]\t{}Removed by service (error){}{}",
+                                                      weechat::RuntimePort::default_runtime().xmpp_color("gray").c_str(),
+                                                      removal_nick.empty() ? std::string{} : fmt::format(": {}", removal_nick),
+                                                      removal_reason.empty() ? std::string{} : fmt::format(" — {}", removal_reason));
                         weechat::UiPort::for_buffer(channel->buffer)->printf_date_tags(
     0, "xmpp_presence,notify_none,no_trigger", msg);
                     }
