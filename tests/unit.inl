@@ -707,6 +707,45 @@ TEST_CASE("presence show/status extraction")
 
         xmpp_stanza_release(root);
     }
+
+    SUBCASE("presence error maps remote-server conditions to clear reasons")
+    {
+        static constexpr const char *xml_timeout =
+            "<presence from='alice@im.boosterfive.com/phone' type='error'>"
+            "<error type='wait'>"
+            "<remote-server-timeout xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'/>"
+            "<text xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'>Server-to-server connection failed: No route to host</text>"
+            "</error>"
+            "</presence>";
+
+        xmpp_stanza_t *root = xmpp_stanza_new_from_string(env.ctx, xml_timeout);
+        REQUIRE(root != nullptr);
+
+        const auto pres = ::xmpp::parse_presence(::xmpp::StanzaView(root));
+        REQUIRE(pres.error.has_value());
+        CHECK(pres.error->reason == "Remote server unreachable");
+        REQUIRE(pres.error->description.has_value());
+        CHECK(*pres.error->description == "Server-to-server connection failed: No route to host");
+
+        xmpp_stanza_release(root);
+
+        static constexpr const char *xml_not_found =
+            "<presence from='alice@no-such-server.example/phone' type='error'>"
+            "<error type='cancel'>"
+            "<remote-server-not-found xmlns='urn:ietf:params:xml:ns:xmpp-stanzas'/>"
+            "</error>"
+            "</presence>";
+
+        root = xmpp_stanza_new_from_string(env.ctx, xml_not_found);
+        REQUIRE(root != nullptr);
+
+        const auto pres_not_found = ::xmpp::parse_presence(::xmpp::StanzaView(root));
+        REQUIRE(pres_not_found.error.has_value());
+        CHECK(pres_not_found.error->reason == "Remote server not found");
+        CHECK_FALSE(pres_not_found.error->description.has_value());
+
+        xmpp_stanza_release(root);
+    }
 }
 
 // =============================================================================

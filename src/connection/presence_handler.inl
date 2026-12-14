@@ -153,13 +153,57 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
             // Conflicts and nick-change refusals print their own line below.
             if (!join_conflict && !nick_conflict)
             {
-                std::string msg = fmt::format("[!]\t{}{}{}{}{}{}",
-                                              weechat::RuntimePort::default_runtime().xmpp_color("gray").c_str(),
-                                              pres.has_muc ? "MUC " : "",
-                                              error_reason,
-                                              error.description ? " (" : "",
-                                              error.description ? error.description->c_str() : "",
-                                              error.description ? ")" : "");
+                const bool remote_not_found = error.reason == "Remote server not found";
+                const bool remote_unreachable = error.reason == "Remote server unreachable";
+                std::string msg;
+                if (remote_unreachable || remote_not_found)
+                {
+                    // Name the unreachable domain and the consequence instead
+                    // of a bare "(Server-to-server connection failed: …)".
+                    const std::string_view from_bare = pres.from->bare;
+                    const auto at = from_bare.find('@');
+                    const std::string_view domain =
+                        at == std::string_view::npos ? std::string_view{} : from_bare.substr(at + 1);
+                    std::string_view detail;
+                    if (error.description)
+                    {
+                        detail = *error.description;
+                        constexpr std::string_view prefix = "Server-to-server connection failed: ";
+                        if (detail.starts_with(prefix))
+                            detail.remove_prefix(prefix.size());
+                    }
+                    const std::string detail_part =
+                        detail.empty() ? std::string{} : fmt::format(" ({})", detail);
+                    if (domain.empty())
+                    {
+                        msg = fmt::format("[!]\t{}{}{}",
+                                          weechat::RuntimePort::default_runtime().xmpp_color("gray").c_str(),
+                                          remote_not_found ? "Remote server not found" : "Remote server unreachable",
+                                          detail_part);
+                    }
+                    else if (remote_not_found)
+                    {
+                        msg = fmt::format("[!]\t{}Remote server not found — no reachable XMPP service for {} via server-to-server{}; delivery to users on that server may fail until it returns",
+                                          weechat::RuntimePort::default_runtime().xmpp_color("gray").c_str(),
+                                          domain, detail_part);
+                    }
+                    else
+                    {
+                        msg = fmt::format("[!]\t{}Remote server unreachable — could not reach {} via server-to-server{}; delivery to users on that server may fail until it returns",
+                                          weechat::RuntimePort::default_runtime().xmpp_color("gray").c_str(),
+                                          domain, detail_part);
+                    }
+                }
+                else
+                {
+                    msg = fmt::format("[!]\t{}{}{}{}{}{}",
+                                      weechat::RuntimePort::default_runtime().xmpp_color("gray").c_str(),
+                                      pres.has_muc ? "MUC " : "",
+                                      error_reason,
+                                      error.description ? " (" : "",
+                                      error.description ? error.description->c_str() : "",
+                                      error.description ? ")" : "");
+                }
                 ui->printf(msg);
             }
 

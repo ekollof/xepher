@@ -145,6 +145,10 @@ std::string muc_presence_error_reason(StanzaView error_elem)
         return "Nickname Conflict";
     if (has_cond("service-unavailable"))
         return "Service Unavailable (MUC Full?)";
+    if (has_cond("remote-server-timeout"))
+        return "Remote server unreachable";
+    if (has_cond("remote-server-not-found"))
+        return "Remote server not found";
 
     return "Unspecified";
 }
