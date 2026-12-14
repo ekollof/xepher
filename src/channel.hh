@@ -275,6 +275,11 @@ namespace weechat
         // to recognise our own nick change when a server omits 110 on it.
         std::string pending_nick;
 
+        // XEP-0045 §7.7: last directed room presence set via /room-presence;
+        // re-applied after each successful (re)join self-presence (110).
+        std::string room_presence_show;
+        std::string room_presence_status;
+
         // Nick a conflict-reclaim probe is currently testing, if any.
         // Tracked separately from pending_nick so a /nick issued after the
         // probe (or an old unanswered /nick before it) cannot make a later

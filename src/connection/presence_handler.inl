@@ -462,6 +462,21 @@ bool weechat::connection::presence_handler(xmpp_stanza_t *stanza, bool top_level
                                 );
                             }
                         }
+                        // §7.7: re-apply directed room presence after (re)join.
+                        if (was_joining
+                            && (!channel->room_presence_show.empty()
+                                || !channel->room_presence_status.empty()))
+                        {
+                            auto room_pres = stanza::presence()
+                                .to(fmt::format("{}/{}", channel->id, pres.from->resource))
+                                .from(account.jid())
+                                .id(stanza::uuid(account.context));
+                            if (!channel->room_presence_show.empty())
+                                room_pres.show(channel->room_presence_show);
+                            if (!channel->room_presence_status.empty())
+                                room_pres.status(channel->room_presence_status);
+                            account.connection.send(room_pres.build(account.context).get());
+                        }
                     }
                     break;
                 case 170: // Logging Active: room logging enabled — privacy notice

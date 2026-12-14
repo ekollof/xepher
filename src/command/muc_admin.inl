@@ -769,6 +769,9 @@ int command__room_presence(const void *pointer, void *data,
     if (!status.empty())
         pres.status(status);
     ptr_account->connection.send(pres.build(ptr_account->context).get());
+    // §7.7: remember for re-application after reconnect/rejoin (110 handler).
+    ptr_channel->room_presence_show = show;
+    ptr_channel->room_presence_status = status;
 
     ui->printf_network(fmt::format(
         "Room presence: {}{}",
