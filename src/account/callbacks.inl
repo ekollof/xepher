@@ -227,6 +227,50 @@ int weechat::account::sm_ack_timer_cb(const void *pointer, void *data, int remai
     return WEECHAT_RC_OK;
 }
 
+// XEP-0454 §4: build a small JPEG thumbnail (Base64) for an ESFS upload via
+// the system ffmpeg (optional runtime tool; empty result = no thumbnail).
+// Output is capped well under stanza-size limits (~5 KiB per spec SHOULD).
+static std::string make_esfs_thumbnail_b64(std::string_view local_path)
+{
+    if (local_path.empty())
+        return {};
+    std::string quoted = "'";
+    for (const char c : local_path)
+    {
+        if (c == '\'')
+            quoted += "'\\''";
+        else
+            quoted += c;
+    }
+    quoted += '\'';
+    const std::string cmd = fmt::format(
+        "ffmpeg -v error -i {} -vf \"scale='min(160,iw)':-1\" "
+        "-frames:v 1 -f image2pipe -vcodec mjpeg - 2>/dev/null",
+        quoted);
+    FILE *pipe = popen(cmd.c_str(), "r");
+    if (!pipe)
+        return {};
+    std::vector<unsigned char> jpeg;
+    std::array<char, 4096> buf{};
+    while (size_t n = fread(buf.data(), 1, buf.size(), pipe))
+    {
+        jpeg.insert(jpeg.end(), buf.data(), buf.data() + n);
+        if (jpeg.size() > 16 * 1024)
+            break;
+    }
+    pclose(pipe);
+    if (jpeg.empty() || jpeg.size() > 16 * 1024)
+        return {};
+    std::string encoded(4 * ((jpeg.size() + 2) / 3) + 4, '\0');
+    const int written = EVP_EncodeBlock(
+        reinterpret_cast<unsigned char *>(encoded.data()), jpeg.data(),
+        static_cast<int>(jpeg.size()));
+    if (written <= 0)
+        return {};
+    encoded.resize(static_cast<size_t>(written));
+    return encoded;
+}
+
 int weechat::account::upload_fd_cb(const void *pointer, void *data, int fd)
 {
     (void) data;
@@ -461,6 +505,15 @@ int weechat::account::upload_fd_cb(const void *pointer, void *data, int fd)
         visible_link = "aesgcm://" + visible_link.substr(8);
         visible_link += '#';
         visible_link += ctx->esfs_aesgcm_fragment;
+    }
+
+    // XEP-0454 §4: embedded JPEG thumbnail line (image uploads only).
+    if (ctx->encrypted && !ctx->is_sticker
+        && visible_link.starts_with("aesgcm://")
+        && ctx->content_type.starts_with("image/"))
+    {
+        if (auto thumb = make_esfs_thumbnail_b64(ctx->local_path); !thumb.empty())
+            visible_link += "\ndata:image/jpeg," + thumb;
     }
 
     // Build meta once (used for ch.send or fallback rich stanza).
