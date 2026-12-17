@@ -314,7 +314,18 @@ bool weechat::account::defer_channel_mam_message(std::string_view channel_id,
     }) || std::ranges::any_of(mam_deferred_pages, [&](const auto &page) {
         return page.channel_id == channel_id && page.after.empty();
     });
-    if (!chat_fetch_active)
+    // The global account catch-up (with="") replays this channel's older
+    // messages too: live messages must not jump ahead of it either.
+    const bool global_fetch_active =
+        std::ranges::any_of(mam_queries, [&](const auto &entry) {
+            const auto &[_, query] = entry;
+            return query.with.empty()
+                && ::xmpp::mam_result_needs_chat_ordering(result_query_id,
+                                                          query.id);
+        }) || std::ranges::any_of(mam_deferred_pages, [&](const auto &page) {
+            return page.channel_id.empty();
+        });
+    if (!chat_fetch_active && !global_fetch_active)
         return false;
     mam_deferred_messages[std::string(channel_id)].push_back({
         {xmpp_stanza_clone(message), xmpp_stanza_release}, is_carbon_copy});
@@ -333,6 +344,15 @@ void weechat::account::flush_channel_mam_messages(std::string_view channel_id)
                                    message.is_carbon_copy);
     });
     mam_cache_write_batch_commit();
+}
+
+void weechat::account::flush_all_channel_mam_messages()
+{
+    std::vector<std::string> channels;
+    for (const auto &[chan_id, _] : mam_deferred_messages)
+        channels.push_back(chan_id);
+    for (const auto &chan_id : channels)
+        flush_channel_mam_messages(chan_id);
 }
 
 void weechat::account::reset_mam_sync()

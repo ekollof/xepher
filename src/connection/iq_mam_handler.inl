@@ -106,6 +106,8 @@ void weechat::connection::handle_mam_query_iq_error(xmpp_stanza_t *stanza)
             account.omemo.global_mam_catchup = false;
             account.omemo.process_postponed_key_transports(account);
             account.omemo.process_postponed_bundle_republish(account);
+            // Release live messages held behind the failed global catch-up.
+            account.flush_all_channel_mam_messages();
         }
     }
 }
@@ -297,6 +299,8 @@ bool weechat::connection::handle_mam_fin_iq_event(xmpp_stanza_t *stanza)
             account.omemo.global_mam_catchup = false;
             account.omemo.process_postponed_key_transports(account);
             account.omemo.process_postponed_bundle_republish(account);
+            // Release live messages held behind the global catch-up.
+            account.flush_all_channel_mam_messages();
         }
     }
     else

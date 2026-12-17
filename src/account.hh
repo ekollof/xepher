@@ -687,6 +687,7 @@ namespace weechat
                                        std::string_view result_query_id,
                                        xmpp_stanza_t *message, bool is_carbon_copy = false);
         void flush_channel_mam_messages(std::string_view channel_id);
+        void flush_all_channel_mam_messages();
         struct deferred_mam_message {
             std::shared_ptr<xmpp_stanza_t> stanza;
             bool is_carbon_copy = false;
