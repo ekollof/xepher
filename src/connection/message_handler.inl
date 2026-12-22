@@ -2616,7 +2616,7 @@ xmpp_stanza_t *weechat::connection::get_caps(::xmpp::StanzaView request,
     } ids(client_name);
     qs.child(ids);
 
-    const std::vector<std::string_view> advertised_features {
+    static const std::vector<std::string_view> advertised_features {
         "http://jabber.org/protocol/caps",
         "http://jabber.org/protocol/chatstates",
         "http://jabber.org/protocol/disco#info",
@@ -2692,10 +2692,14 @@ xmpp_stanza_t *weechat::connection::get_caps(::xmpp::StanzaView request,
         "eu.siacs.conversations.axolotl.devicelist+notify",
     };
 
-    std::vector<std::string> sorted_features;
-    sorted_features.reserve(advertised_features.size());
-    std::ranges::for_each(advertised_features, [&](const auto &f) { sorted_features.emplace_back(f); });
-    std::ranges::sort(sorted_features);
+    // Sorted once: the advertised list is a compile-time constant, but
+    // get_caps() runs on every presence/caps exchange.
+    static const std::vector<std::string> sorted_features = [] {
+        std::vector<std::string> sorted(advertised_features.begin(),
+                                        advertised_features.end());
+        std::ranges::sort(sorted);
+        return sorted;
+    }();
 
     for (const auto &ns : sorted_features)
     {

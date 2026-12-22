@@ -446,6 +446,10 @@ bool line_store_buffer_contains_any_tag(struct t_gui_buffer *buffer,
 {
     if (!buffer || needles.size() == 0 || max_scan <= 0)
         return false;
+    // Callers pass empty needles when no stable/origin id is available;
+    // scanning up to max_scan lines for them can never match.
+    if (std::ranges::all_of(needles, [](std::string_view n) { return n.empty(); }))
+        return false;
 
     static struct t_hdata *hdata_buffer = weechat_hdata_get("buffer");
     static struct t_hdata *hdata_lines = weechat_hdata_get("lines");

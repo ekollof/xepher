@@ -215,11 +215,6 @@ namespace {
     return key.substr(0, colon1);
 }
 
-struct mam_msg_key_ts {
-    std::string key;
-    time_t timestamp = 0;
-};
-
 void mam_cache_prune_channel_messages(MDB_txn *txn, MDB_dbi messages_dbi,
                                     std::string_view channel_jid)
 {
@@ -232,39 +227,53 @@ void mam_cache_prune_channel_messages(MDB_txn *txn, MDB_dbi messages_dbi,
         return;
     std::unique_ptr<MDB_cursor, decltype(&mdb_cursor_close)> cursor(cursor_raw, &mdb_cursor_close);
 
+    auto valid_channel_key = [&](std::string_view key_sv) {
+        if (!key_sv.starts_with(prefix))
+            return false;
+        const auto rest = key_sv.substr(prefix.size());
+        const auto colon = rest.find(':');
+        return colon != std::string_view::npos
+            && parse_int64(rest.substr(0, colon)).has_value();
+    };
+
     MDB_val mkey = {prefix.size(), const_cast<void *>(static_cast<const void *>(prefix.data()))};
     MDB_val mval;
-    std::vector<mam_msg_key_ts> keys;
-    keys.reserve(k_mam_cache_max_messages_per_channel + 64);
 
+    // Pass 1: count only — no per-key allocations, no sort. Keys are
+    // channel:<zero-padded ts>:<id>, so cursor order is chronological.
+    std::size_t count = 0;
     int rc = mdb_cursor_get(cursor.get(), &mkey, &mval, MDB_SET_RANGE);
     while (rc == 0)
     {
         const std::string_view key_sv(static_cast<const char *>(mkey.mv_data), mkey.mv_size);
         if (!key_sv.starts_with(prefix))
             break;
-
-        const auto rest = key_sv.substr(prefix.size());
-        const auto colon = rest.find(':');
-        if (colon != std::string_view::npos)
-        {
-            if (const auto ts = parse_int64(rest.substr(0, colon)))
-                keys.push_back({std::string(key_sv), static_cast<time_t>(*ts)});
-        }
-
+        if (valid_channel_key(key_sv))
+            ++count;
         rc = mdb_cursor_get(cursor.get(), &mkey, &mval, MDB_NEXT);
     }
-    cursor.reset();
-
-    if (keys.size() <= k_mam_cache_max_messages_per_channel)
+    if (count <= k_mam_cache_max_messages_per_channel)
         return;
 
-    std::ranges::sort(keys, {}, &mam_msg_key_ts::timestamp);
-    const auto excess = keys.size() - k_mam_cache_max_messages_per_channel;
-    for (std::size_t i = 0; i < excess; ++i)
+    // Pass 2: collect just the excess oldest keys (already chronological)
+    // and delete them.
+    const std::size_t excess = count - k_mam_cache_max_messages_per_channel;
+    std::vector<std::string> dead;
+    dead.reserve(excess);
+    rc = mdb_cursor_get(cursor.get(), &mkey, &mval, MDB_SET_RANGE);
+    while (rc == 0 && dead.size() < excess)
     {
-        MDB_val del_key = {keys[i].key.size(),
-                           const_cast<void *>(static_cast<const void *>(keys[i].key.data()))};
+        const std::string_view key_sv(static_cast<const char *>(mkey.mv_data), mkey.mv_size);
+        if (!key_sv.starts_with(prefix))
+            break;
+        if (valid_channel_key(key_sv))
+            dead.emplace_back(key_sv);
+        rc = mdb_cursor_get(cursor.get(), &mkey, &mval, MDB_NEXT);
+    }
+    for (const auto &k : dead)
+    {
+        MDB_val del_key = {k.size(),
+                           const_cast<void *>(static_cast<const void *>(k.data()))};
         mdb_del(txn, messages_dbi, &del_key, nullptr);
     }
 }
@@ -443,44 +452,64 @@ void weechat::account::mam_cache_load_messages(std::string_view channel_jid, str
             bool is_retracted = false;
         };
 
-        // Keys sort ascending by timestamp; collect all rows then replay the
-        // newest k_mam_cache_load_limit in chronological order.
+        // Keys sort ascending by timestamp (zero-padded). Walk backwards
+        // from the channel's last key collecting just the newest
+        // k_mam_cache_load_limit valid rows, instead of reading every row
+        // into memory and partial-sorting. A bound key with the prefix's
+        // trailing ':' bumped to ';' sorts after every channel key.
         const std::string prefix = fmt::format("{}:", channel_jid);
-        MDB_val key = {prefix.size(), const_cast<void *>(static_cast<const void *>(prefix.data()))};
+        std::string bound = prefix;
+        bound.back() = ';';
+        MDB_val key = {bound.size(), const_cast<void *>(static_cast<const void *>(bound.data()))};
         MDB_val value;
 
         std::vector<cached_message_row> rows;
         rows.reserve(k_mam_cache_load_limit);
 
         int rc = mdb_cursor_get(cursor.get(), &key, &value, MDB_SET_RANGE);
-        while (rc == 0)
+        if (rc == 0)
+            rc = mdb_cursor_get(cursor.get(), &key, &value, MDB_PREV);
+        else
+            rc = mdb_cursor_get(cursor.get(), &key, &value, MDB_LAST);
+        while (rc == 0 && rows.size() < k_mam_cache_load_limit)
         {
             const std::string_view key_sv(static_cast<const char *>(key.mv_data), key.mv_size);
             if (!key_sv.starts_with(prefix))
-                break;
+            {
+                // Keys of later channels sort below the bound: skip them;
+                // stop once the walk drops below this channel's prefix.
+                if (key_sv < std::string_view(prefix))
+                    break;
+                rc = mdb_cursor_get(cursor.get(), &key, &value, MDB_PREV);
+                continue;
+            }
 
             const auto colon1 = key_sv.find(':', prefix.size());
-            const auto colon2 = key_sv.find(':', colon1 + 1);
+            const auto colon2 = colon1 == std::string_view::npos
+                ? std::string_view::npos
+                : key_sv.find(':', colon1 + 1);
             if (colon1 == std::string_view::npos || colon2 == std::string_view::npos)
             {
-                rc = mdb_cursor_get(cursor.get(), &key, &value, MDB_NEXT);
+                rc = mdb_cursor_get(cursor.get(), &key, &value, MDB_PREV);
                 continue;
             }
 
             const std::string message_id(key_sv.substr(colon2 + 1));
             const std::string value_str(static_cast<const char *>(value.mv_data), value.mv_size);
             const auto pos1 = value_str.find('|');
-            const auto pos2 = value_str.find('|', pos1 + 1);
+            const auto pos2 = pos1 == std::string::npos
+                ? std::string::npos
+                : value_str.find('|', pos1 + 1);
             if (pos1 == std::string::npos || pos2 == std::string::npos)
             {
-                rc = mdb_cursor_get(cursor.get(), &key, &value, MDB_NEXT);
+                rc = mdb_cursor_get(cursor.get(), &key, &value, MDB_PREV);
                 continue;
             }
 
             const auto ts = parse_int64(value_str.substr(pos1 + 1, pos2 - pos1 - 1));
             if (!ts)
             {
-                rc = mdb_cursor_get(cursor.get(), &key, &value, MDB_NEXT);
+                rc = mdb_cursor_get(cursor.get(), &key, &value, MDB_PREV);
                 continue;
             }
 
@@ -492,18 +521,9 @@ void weechat::account::mam_cache_load_messages(std::string_view channel_jid, str
                 !message_id.empty() && retracted_ids.contains(message_id),
             });
 
-            rc = mdb_cursor_get(cursor.get(), &key, &value, MDB_NEXT);
+            rc = mdb_cursor_get(cursor.get(), &key, &value, MDB_PREV);
         }
 
-        if (rows.size() > k_mam_cache_load_limit)
-        {
-            std::ranges::partial_sort(
-                rows,
-                rows.begin() + static_cast<std::ptrdiff_t>(k_mam_cache_load_limit),
-                std::ranges::greater{},
-                &cached_message_row::timestamp);
-            rows.resize(k_mam_cache_load_limit);
-        }
         std::ranges::sort(rows, {}, &cached_message_row::timestamp);
 
         int count = 0;
