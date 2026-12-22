@@ -19,6 +19,7 @@ bool weechat::config_account::write()
     if (!option_status.write()) return false;
     if (!option_pgp_path.write()) return false;
     if (!option_pgp_keyid.write()) return false;
+    if (!option_pgp_keys.write()) return false;
     if (!option_priority.write()) return false;
     return true;
 }

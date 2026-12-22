@@ -55,6 +55,7 @@ bool account_read_cb(weechat::config_section& /* section */,
 
         if (!account->reloading_from_config++)
         {
+            account->config_read_fired_ = false;
             for (auto option : options)
                 option.get().clear();
         }
@@ -78,13 +79,19 @@ bool account_read_cb(weechat::config_section& /* section */,
         if (option_id == "pgp_keys") rc &= rc_ok(account->option_pgp_keys = value);
         if (option_id == "priority") rc &= rc_ok(account->option_priority = value);
 
-        // After modulo, counter is 0 when all expected options are loaded
-        // But for old configs without pgp_keys, counter stops at 9;
-        // without priority, it stops at 10.
-        // Trigger autoconnect after last known option (9/10) or when counter completes (0)
-        if (!account->reloading_from_config || account->reloading_from_config == 9
-            || account->reloading_from_config == 10)
+        // Fire PGP loading + autoconnect exactly once per read cycle, at
+        // the last option: the counter wrap (all options present) or the
+        // priority callback (last line of files written before pgp_keys
+        // was written at all — see config_account::write()). The historical
+        // ==9/==10 stops fired mid-read and again at wrap, double-
+        // connecting the account (error=-1 churn). Ancient files with
+        // neither pgp_keys nor priority miss the one-time autoconnect
+        // until saved once by current code.
+        const bool last_option = !account->reloading_from_config
+            || option_id == "priority";
+        if (last_option && !account->config_read_fired_)
         {
+            account->config_read_fired_ = true;
             account->load_pgp_keys();
             bool ac_global = std::stoul(std::unique_ptr<char, decltype(free)*>(
                                             weechat_info_get("auto_connect", nullptr), &free).get());

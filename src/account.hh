@@ -637,6 +637,7 @@ namespace weechat
         std::string mam_db_path;
 
         int reloading_from_config = 0;
+        bool config_read_fired_ = false;  // PGP-load/autoconnect fired this read cycle
 
     public:
         account(config_file& config_file, const std::string name);
