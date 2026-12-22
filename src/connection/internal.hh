@@ -20,6 +20,7 @@
 #include <vector>
 #include <unistd.h>
 
+#include <curl/curl.h>
 #include <weechat/weechat-plugin.h>
 #include <strophe.h>
 
@@ -40,6 +41,23 @@ inline void signal_worker_pipe(int fd)
     if (fd < 0)
         return;
     [[maybe_unused]] const ssize_t nbytes = ::write(fd, "x", 1);
+}
+
+// curl progress callback: abort the transfer promptly once plugin unload
+// begins, so the worker joins in the unload drains return immediately
+// instead of blocking on a slow/hung server. Requires account.hh (for
+// g_plugin_unloading) to be included first.
+inline int curl_abort_if_unloading(void *, curl_off_t, curl_off_t,
+                                   curl_off_t, curl_off_t)
+{
+    return weechat::g_plugin_unloading.load() ? 1 : 0;
+}
+
+inline void curl_set_unload_abort(CURL *curl)
+{
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, curl_abort_if_unloading);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, nullptr);
 }
 
 // ── parse_omemo_device_id ─────────────────────────────────────────────────────

@@ -334,6 +334,7 @@ esfs_run_download_decrypt(esfs_download_ctx &ctx, std::string_view downloads_dir
             return std::unexpected("esfs: curl_easy_init failed");
 
         curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+        curl_set_unload_abort(curl);
         curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, esfs_curl_write_cb);
         curl_easy_setopt(curl, CURLOPT_WRITEDATA, &ciphertext);
@@ -1101,6 +1102,7 @@ static void og_launch_one(og_pending_entry entry)
             };
 
             curl_easy_setopt(curl, CURLOPT_NOSIGNAL,       1L);
+            curl_set_unload_abort(curl);
             curl_easy_setopt(curl, CURLOPT_URL,            ctx.url.c_str());
             curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
             curl_easy_setopt(curl, CURLOPT_MAXREDIRS,      5L);
@@ -1147,17 +1149,21 @@ void drain_pipe_worker_list_esfs()
     while (!g_esfs_downloads.empty())
     {
         esfs_download_ctx &ctx = g_esfs_downloads.front();
-        if (ctx.pipe_write_fd >= 0)
-        {
-            close(ctx.pipe_write_fd);
-            ctx.pipe_write_fd = -1;
-        }
+        // Join BEFORE touching the fds: the worker still writes its final
+        // signal byte to pipe_write_fd (curl aborts promptly now that the
+        // unloading flag is set). Closing first raced that write against
+        // fd reuse.
         if (ctx.worker.joinable())
             ctx.worker.join();
         if (ctx.hook)
         {
             weechat_unhook(ctx.hook);
             ctx.hook = nullptr;
+        }
+        if (ctx.pipe_write_fd >= 0)
+        {
+            close(ctx.pipe_write_fd);
+            ctx.pipe_write_fd = -1;
         }
         if (ctx.pipe_read_fd >= 0)
         {
@@ -1176,17 +1182,18 @@ void drain_pipe_worker_list_og()
     while (!g_og_fetches.empty())
     {
         og_fetch_ctx &ctx = g_og_fetches.front();
-        if (ctx.pipe_write_fd >= 0)
-        {
-            close(ctx.pipe_write_fd);
-            ctx.pipe_write_fd = -1;
-        }
+        // Join before touching fds (see drain_pipe_worker_list_esfs).
         if (ctx.worker.joinable())
             ctx.worker.join();
         if (ctx.hook)
         {
             weechat_unhook(ctx.hook);
             ctx.hook = nullptr;
+        }
+        if (ctx.pipe_write_fd >= 0)
+        {
+            close(ctx.pipe_write_fd);
+            ctx.pipe_write_fd = -1;
         }
         if (ctx.pipe_read_fd >= 0)
         {

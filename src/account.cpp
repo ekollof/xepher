@@ -650,30 +650,27 @@ void weechat::account::disconnect_impl(int reconnect, bool immediate_reconnect)
 
     // Clean up any in-flight XEP-0363 upload threads BEFORE unhooking fd hooks.
     // std::thread::~thread() calls std::terminate() if the thread is still joinable,
-    // so we must join every pending thread here. We close the write-end of the pipe
-    // first so curl_easy_perform will encounter a broken connection sooner, then
-    // we drain the read-end and join. The thread always writes one byte before
-    // exiting, so join() will return quickly once the upload finishes or errors.
+    // so we must join every pending thread here. The curl progress callback
+    // aborts the transfer once g_plugin_unloading is set (during plugin
+    // unload); on a plain disconnect the join waits for the transfer to
+    // finish or error. Join BEFORE touching the pipe fds: the worker still
+    // writes its final signal byte to pipe_write_fd.
     if (!pending_uploads.empty())
     {
         for (auto& [read_fd, ctx] : pending_uploads)
         {
-            // Close the write end to cause curl's transfer to fail/abort sooner
-            if (ctx->pipe_write_fd >= 0)
-            {
-                close(ctx->pipe_write_fd);
-                ctx->pipe_write_fd = -1;
-            }
-
-            // Join the worker thread (it will exit after its current curl call)
             if (ctx->worker.joinable())
                 ctx->worker.join();
 
-            // Unhook the fd watcher and close the read end
             if (ctx->hook)
             {
                 weechat_unhook(ctx->hook);
                 ctx->hook = nullptr;
+            }
+            if (ctx->pipe_write_fd >= 0)
+            {
+                close(ctx->pipe_write_fd);
+                ctx->pipe_write_fd = -1;
             }
             // Drain the pipe so we don't leave stale data
             char sig[1];
@@ -1077,8 +1074,9 @@ int weechat::account::connect([[maybe_unused]] bool manual)
     return is_connected;
 }
 
-// Definition of the global unloading flag
-bool weechat::g_plugin_unloading = false;
+// Definition of the global unloading flag (atomic: worker threads poll it
+// in curl progress callbacks during unload drains)
+std::atomic<bool> weechat::g_plugin_unloading{false};
 
 int weechat::account::timer_cb(const void *pointer, void *data, int remaining_calls)
 {

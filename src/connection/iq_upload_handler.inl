@@ -549,6 +549,7 @@ bool weechat::connection::handle_upload_slot_iq_event(xmpp_stanza_t *stanza)
                     // delivery from within libcurl (e.g. OpenSSL alarm-based
                     // DNS timeouts, or SIGPIPE on broken connections).
                     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+                    curl_set_unload_abort(curl);
 
                     curl_easy_setopt(curl, CURLOPT_URL, put_url_copy.c_str());
                     curl_easy_setopt(curl, CURLOPT_UPLOAD, 1L);

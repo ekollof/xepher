@@ -148,6 +148,13 @@ void join_icat_background_workers()
     return ".bin";
 }
 
+// Abort the transfer promptly once plugin unload begins, so the join in
+// shutdown_icat_background_workers() cannot block on a slow download.
+int curl_abort_if_unloading(void *, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
+{
+    return weechat::g_plugin_unloading.load() ? 1 : 0;
+}
+
 size_t curl_write_vec(char *ptr, size_t size, size_t nmemb, void *userdata)
 {
     auto *buf = static_cast<std::vector<unsigned char> *>(userdata);
@@ -393,6 +400,9 @@ download_image_to_cache_sync(account &acct, const std::string_view url)
         return std::unexpected("curl_easy_init failed");
 
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, curl_abort_if_unloading);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, nullptr);
     curl_easy_setopt(curl, CURLOPT_URL, std::string(url).c_str());
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curl_write_vec);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &body);

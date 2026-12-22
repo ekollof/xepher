@@ -63,8 +63,9 @@ namespace weechat
         std::shared_ptr<xmpp_stanza_t> stanza;
     };
 
-    // Global flag to signal plugin is unloading (prevents crashes in timer callbacks)
-    extern bool g_plugin_unloading;
+    // Global flag to signal plugin is unloading (prevents crashes in timer
+    // callbacks; atomic because worker-thread curl callbacks poll it)
+    extern std::atomic<bool> g_plugin_unloading;
 
     void log_emit(void *const userdata, const xmpp_log_level_t level,
                   const char *const area, const char *const msg);
