@@ -301,31 +301,38 @@ void weechat::account::cancel_channel_mam(std::string_view channel_id)
     });
 }
 
+bool weechat::account::mam_ordering_fetch_active(std::string_view channel_id,
+                                                  std::string_view result_query_id)
+{
+    // Per-chat fetches and the global account catch-up (with="") both
+    // replay this channel's older messages, so either one must finish
+    // before live messages for the channel may be released. Deferred
+    // pages count in every state (initial or RSM continuation): between
+    // a page's <fin> and the next dispatch the query entry is gone, and
+    // a live message arriving in that gap must still be held.
+    return std::ranges::any_of(mam_queries, [&](const auto &entry) {
+        const auto &[_, query] = entry;
+        return (query.with == channel_id || query.with.empty())
+            && ::xmpp::mam_result_needs_chat_ordering(result_query_id,
+                                                      query.id);
+    }) || std::ranges::any_of(mam_deferred_pages, [&](const auto &page) {
+        return page.channel_id == channel_id || page.channel_id.empty();
+    });
+}
+
 bool weechat::account::defer_channel_mam_message(std::string_view channel_id,
                                                 std::string_view result_query_id,
                                                 xmpp_stanza_t *message, bool is_carbon_copy)
 {
     if (!message || channel_id.empty())
         return false;
-    const bool chat_fetch_active = std::ranges::any_of(mam_queries, [&](const auto &entry) {
-        const auto &[_, query] = entry;
-        return query.with == channel_id
-            && ::xmpp::mam_result_needs_chat_ordering(result_query_id, query.id);
-    }) || std::ranges::any_of(mam_deferred_pages, [&](const auto &page) {
-        return page.channel_id == channel_id && page.after.empty();
-    });
-    // The global account catch-up (with="") replays this channel's older
-    // messages too: live messages must not jump ahead of it either.
-    const bool global_fetch_active =
-        std::ranges::any_of(mam_queries, [&](const auto &entry) {
-            const auto &[_, query] = entry;
-            return query.with.empty()
-                && ::xmpp::mam_result_needs_chat_ordering(result_query_id,
-                                                          query.id);
-        }) || std::ranges::any_of(mam_deferred_pages, [&](const auto &page) {
-            return page.channel_id.empty();
-        });
-    if (!chat_fetch_active && !global_fetch_active)
+    // Archive results are history, not live traffic: they must render
+    // immediately (dedup handles overlap with the other fetch). Holding
+    // a per-chat result envelope behind the global catch-up would flush
+    // it after already-queued live messages — live above older history.
+    if (::xmpp::stanza_is_mam_result(::xmpp::StanzaView(message)))
+        return false;
+    if (!mam_ordering_fetch_active(channel_id, result_query_id))
         return false;
     mam_deferred_messages[std::string(channel_id)].push_back({
         {xmpp_stanza_clone(message), xmpp_stanza_release}, is_carbon_copy});
@@ -334,6 +341,14 @@ bool weechat::account::defer_channel_mam_message(std::string_view channel_id,
 
 void weechat::account::flush_channel_mam_messages(std::string_view channel_id)
 {
+    // Callers invoke this when one fetch (per-chat or global) finishes,
+    // but the other may still be paging older messages for this
+    // channel: releasing now would print the held live messages ahead
+    // of that replay. The finishing fetch's query is already removed
+    // by every caller, so any remaining active fetch blocks the flush;
+    // that fetch's own completion will release the messages then.
+    if (mam_ordering_fetch_active(channel_id))
+        return;
     auto pending = mam_deferred_messages.extract(std::string(channel_id));
     if (pending.empty())
         return;

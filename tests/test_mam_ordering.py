@@ -22,6 +22,30 @@ class MamOrdering(unittest.TestCase):
     weechat = shutil.which("weechat-headless")
 
     def test_live_pm_and_carbon_wait_for_history(self) -> None:
+        history = self._exercise("seed_first")
+        for marker in ("SEED_HISTORY", "HISTORY_OLDER", "LIVE_ARCHIVE_OVERLAP",
+                       "LIVE_NEWER", "CARBON_NEWER"):
+            self.assertEqual(history.count(marker), 1, history)
+        self.assertLess(history.index("SEED_HISTORY"), history.index("HISTORY_OLDER"), history)
+        self.assertLess(history.index("HISTORY_OLDER"), history.index("LIVE_ARCHIVE_OVERLAP"), history)
+        self.assertLess(history.index("HISTORY_OLDER"), history.index("LIVE_NEWER"), history)
+        self.assertLess(history.index("LIVE_NEWER"), history.index("CARBON_NEWER"), history)
+
+    def test_live_pm_waits_for_global_when_chat_finishes_first(self) -> None:
+        history = self._exercise("chat_first")
+        for marker in ("CHAT_HISTORY", "GLOBAL_OLDER", "LIVE_NEWER"):
+            self.assertEqual(history.count(marker), 1, history)
+        self.assertLess(history.index("CHAT_HISTORY"), history.index("GLOBAL_OLDER"), history)
+        self.assertLess(history.index("GLOBAL_OLDER"), history.index("LIVE_NEWER"), history)
+
+    def test_live_pm_waits_for_chat_when_global_finishes_first(self) -> None:
+        history = self._exercise("global_first")
+        for marker in ("GLOBAL_SEED", "CHAT_HISTORY", "LIVE_NEWER"):
+            self.assertEqual(history.count(marker), 1, history)
+        self.assertLess(history.index("GLOBAL_SEED"), history.index("CHAT_HISTORY"), history)
+        self.assertLess(history.index("CHAT_HISTORY"), history.index("LIVE_NEWER"), history)
+
+    def _exercise(self, scenario: str) -> str:
         if not self.weechat:
             self.skipTest("weechat-headless is required")
         failures = []
@@ -42,6 +66,10 @@ class MamOrdering(unittest.TestCase):
                         depth = 0
                         authenticated = False
                         seed_sent = False
+                        global_iq = None
+                        chat_iq = None
+                        live_sent = False
+                        sequence_done = False
 
                         def send(xml: str) -> None:
                             conn.sendall(xml.encode())
@@ -52,18 +80,31 @@ class MamOrdering(unittest.TestCase):
                                     f"<stanza-id xmlns='urn:xmpp:sid:0' by='probe@127.0.0.1' id='{identifier}'/>"
                                     "</message>")
 
-                        def archive(query: ET.Element, identifier: str, text: str) -> None:
+                        def archive_for(query_id: str, identifier: str, text: str,
+                                        age_minutes: int = 5) -> None:
                             stamp = (datetime.datetime.now(datetime.timezone.utc)
-                                     - datetime.timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+                                     - datetime.timedelta(minutes=age_minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
                             send("<message from='probe@127.0.0.1'><result xmlns='urn:xmpp:mam:2' "
-                                 f"queryid={quoteattr(query.get('queryid', ''))} id='{identifier}'>"
+                                 f"queryid={quoteattr(query_id)} id='{identifier}'>"
                                  "<forwarded xmlns='urn:xmpp:forward:0'>"
                                  f"<delay xmlns='urn:xmpp:delay' stamp='{stamp}'/>"
                                  f"{body(identifier, text)}</forwarded></result></message>")
 
+                        def archive(query: ET.Element, identifier: str, text: str) -> None:
+                            archive_for(query.get('queryid', ''), identifier, text)
+
                         def finish(iq_id: str) -> None:
                             send(f"<iq type='result' id={quoteattr(iq_id)}><fin xmlns='urn:xmpp:mam:2' "
                                  "complete='true'/></iq>")
+
+                        def finish_chat_first() -> None:
+                            nonlocal sequence_done
+                            sequence_done = True
+                            archive_for(chat_iq, "older", "CHAT_HISTORY", age_minutes=6)
+                            finish(chat_iq)
+                            archive_for(global_iq, "globalolder", "GLOBAL_OLDER", age_minutes=5)
+                            finish(global_iq)
+                            completed.set()
 
                         while chunk := conn.recv(65536):
                             parser.feed(chunk)
@@ -98,21 +139,45 @@ class MamOrdering(unittest.TestCase):
                                     elif (query := element.find("{urn:xmpp:mam:2}query")) is not None:
                                         peer_filter = query.find(".//{jabber:x:data}field[@var='with']")
                                         if peer_filter is None:
-                                            if not seed_sent:
-                                                archive(query, "seed", "SEED_HISTORY")
-                                                seed_sent = True
-                                            finish(iq_id)
+                                            global_iq = iq_id
+                                            if scenario == "seed_first":
+                                                if not seed_sent:
+                                                    archive(query, "seed", "SEED_HISTORY")
+                                                    seed_sent = True
+                                                finish(iq_id)
+                                            elif scenario == "chat_first":
+                                                if not live_sent:
+                                                    send(body("live", "LIVE_NEWER"))
+                                                    live_sent = True
+                                                if chat_iq is not None and not sequence_done:
+                                                    finish_chat_first()
+                                            elif scenario == "global_first":
+                                                archive_for(global_iq, "seed", "GLOBAL_SEED", age_minutes=6)
                                         else:
-                                            send(body("live", "LIVE_NEWER"))
-                                            send(body("overlap", "LIVE_ARCHIVE_OVERLAP"))
-                                            send("<message from='probe@127.0.0.1'><received xmlns='urn:xmpp:carbons:2'>"
-                                                 "<forwarded xmlns='urn:xmpp:forward:0'>"
-                                                 f"{body('carbon', 'CARBON_NEWER')}</forwarded></received></message>")
-                                            archive(query, "seed", "SEED_HISTORY")
-                                            archive(query, "older", "HISTORY_OLDER")
-                                            archive(query, "overlap", "LIVE_ARCHIVE_OVERLAP")
-                                            finish(iq_id)
-                                            completed.set()
+                                            chat_iq = iq_id
+                                            if scenario == "seed_first":
+                                                send(body("live", "LIVE_NEWER"))
+                                                send(body("overlap", "LIVE_ARCHIVE_OVERLAP"))
+                                                send("<message from='probe@127.0.0.1'><received xmlns='urn:xmpp:carbons:2'>"
+                                                     "<forwarded xmlns='urn:xmpp:forward:0'>"
+                                                     f"{body('carbon', 'CARBON_NEWER')}</forwarded></received></message>")
+                                                archive(query, "seed", "SEED_HISTORY")
+                                                archive(query, "older", "HISTORY_OLDER")
+                                                archive(query, "overlap", "LIVE_ARCHIVE_OVERLAP")
+                                                finish(iq_id)
+                                                completed.set()
+                                            elif scenario == "chat_first":
+                                                if not live_sent:
+                                                    send(body("live", "LIVE_NEWER"))
+                                                    live_sent = True
+                                                if global_iq is not None and not sequence_done:
+                                                    finish_chat_first()
+                                            elif scenario == "global_first":
+                                                send(body("live", "LIVE_NEWER"))
+                                                finish(global_iq)
+                                                archive_for(chat_iq, "older", "CHAT_HISTORY", age_minutes=5)
+                                                finish(chat_iq)
+                                                completed.set()
                                     elif element.get("type") in ("get", "set"):
                                         send(f"<iq type='result' id={quoteattr(iq_id)}>"
                                              "<query xmlns='jabber:iq:roster'/></iq>")
@@ -138,14 +203,7 @@ class MamOrdering(unittest.TestCase):
             self.assertEqual(process.returncode, 0, output)
             logs = list((pathlib.Path(temp) / "logs").glob("*peer@127.0.0.1*"))
             self.assertEqual(len(logs), 1, output)
-            history = logs[0].read_text()
-            for marker in ("SEED_HISTORY", "HISTORY_OLDER", "LIVE_ARCHIVE_OVERLAP",
-                           "LIVE_NEWER", "CARBON_NEWER"):
-                self.assertEqual(history.count(marker), 1, history)
-            self.assertLess(history.index("SEED_HISTORY"), history.index("HISTORY_OLDER"), history)
-            self.assertLess(history.index("HISTORY_OLDER"), history.index("LIVE_ARCHIVE_OVERLAP"), history)
-            self.assertLess(history.index("HISTORY_OLDER"), history.index("LIVE_NEWER"), history)
-            self.assertLess(history.index("LIVE_NEWER"), history.index("CARBON_NEWER"), history)
+            return logs[0].read_text()
 
 
 if __name__ == "__main__":

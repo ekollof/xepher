@@ -688,6 +688,12 @@ namespace weechat
         bool defer_channel_mam_message(std::string_view channel_id,
                                        std::string_view result_query_id,
                                        xmpp_stanza_t *message, bool is_carbon_copy = false);
+        // True while a per-chat or global MAM fetch that could still
+        // deliver older messages for this channel is in flight (active
+        // query or deferred page). result_query_id exempts the query a
+        // replayed result belongs to; pass {} to count every query.
+        bool mam_ordering_fetch_active(std::string_view channel_id,
+                                       std::string_view result_query_id = {});
         void flush_channel_mam_messages(std::string_view channel_id);
         void flush_all_channel_mam_messages();
         struct deferred_mam_message {
