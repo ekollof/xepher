@@ -62,6 +62,7 @@ int command__muc_nick(COMMAND_ARGS);
 int command__notify(COMMAND_ARGS);
 int command__omemo(COMMAND_ARGS);
 int command__open(COMMAND_ARGS);
+int command__history(COMMAND_ARGS);
 int command__pgp(COMMAND_ARGS);
 int command__ping(COMMAND_ARGS);
 int command__presence(COMMAND_ARGS);

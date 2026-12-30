@@ -329,3 +329,77 @@ int command__open([[maybe_unused]] const void *pointer,
     return WEECHAT_RC_OK;
 }
 
+// /fetch-history [days] — fetch older MAM history for the current PM/MUC buffer,
+// extending backwards from the last-fetch checkpoint. Without arguments
+// uses xmpp.look.mam_fetch_days. The checkpoint itself only ever moves
+// forward, so this never rewinds it; the fetched range is
+// [now-days, checkpoint] (or [now-days, now] before any fetch).
+int command__history(const void *pointer, void *data,
+                     struct t_gui_buffer *buffer, int argc,
+                     char **argv, char **argv_eol)
+{
+    (void) pointer;
+    (void) data;
+    (void) argv_eol;
+
+    weechat::account *ptr_account = nullptr;
+    weechat::channel *ptr_channel = nullptr;
+
+    buffer__get_account_and_channel(buffer, &ptr_account, &ptr_channel);
+
+    if (!ptr_account)
+        return WEECHAT_RC_ERROR;
+
+    auto ui = weechat::UiPort::for_buffer(buffer);
+
+    if (!ptr_channel
+        || (ptr_channel->type != weechat::channel::chat_type::PM
+            && ptr_channel->type != weechat::channel::chat_type::MUC))
+    {
+        ui->printf_error(fmt::format(
+            "{}: /fetch-history must be executed in a PM or MUC buffer",
+            WEECHAT_XMPP_PLUGIN_NAME));
+        return WEECHAT_RC_OK;
+    }
+
+    if (!ptr_account->connected())
+    {
+        ui->printf_error(fmt::format(
+            "{}: you are not connected to server", WEECHAT_XMPP_PLUGIN_NAME));
+        return WEECHAT_RC_OK;
+    }
+
+    long long days = weechat::config::instance
+        ? static_cast<long long>(
+              weechat::config::instance->look.mam_fetch_days.integer())
+        : 3;
+    if (argc >= 2)
+    {
+        auto parsed = parse_int64(argv[1]);
+        if (!parsed || *parsed <= 0)
+        {
+            ui->printf_error(fmt::format(
+                "{}: usage: /fetch-history [days]", WEECHAT_XMPP_PLUGIN_NAME));
+            return WEECHAT_RC_OK;
+        }
+        days = *parsed;
+    }
+
+    const time_t now = time(nullptr);
+    time_t start = now - static_cast<time_t>(days * 86400LL);
+    time_t end = ptr_channel->last_mam_fetch > 0
+        ? ptr_channel->last_mam_fetch : now;
+    if (end <= start)
+    {
+        ui->printf_network(fmt::format(
+            "History already fetched back to {} (checkpoint); "
+            "pass a larger day count to go further back",
+            format_local_timestamp(end)));
+        return WEECHAT_RC_OK;
+    }
+
+    const std::string mam_uuid = stanza::uuid(ptr_account->context);
+    ptr_channel->fetch_mam(mam_uuid.c_str(), &start, &end, nullptr);
+    return WEECHAT_RC_OK;
+}
+

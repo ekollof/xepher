@@ -136,6 +136,18 @@ void command__init()
     if (!hook)
         weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /open");
 
+    hook = weechat_hook_command(
+        "fetch-history",
+        N_("fetch older MAM history for this chat (XEP-0313)"),
+        N_("[days]"),
+        N_("days: fetch back this many days from now (default: xmpp.look.mam_fetch_days)\n\n"
+           "Fetches the range before the last-fetch checkpoint without moving\n"
+           "it backwards. Automatic catch-up only ever moves forward from the\n"
+           "first-connect window, so use this to extend further back."),
+        nullptr, &command__history, nullptr, nullptr);
+    if (!hook)
+        weechat::UiPort::for_buffer(nullptr)->printf_error( "Failed to setup command /fetch-history");
+
     // IRC-style alias for /open
     hook = weechat_hook_command(
         "query",
