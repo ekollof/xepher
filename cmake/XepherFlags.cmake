@@ -81,6 +81,10 @@ function(xepher_try_use_lld)
         return()
     endif()
     include(CheckLinkerFlag)
+    # check_linker_flag caches its result; without this, a toolchain change
+    # (e.g. ld.lld removed) leaves a stale "available" that breaks every
+    # later link with "invalid linker name". Re-probe on each configure.
+    unset(XEPHER_LINKER_HAS_LLD CACHE)
     check_linker_flag(CXX "-fuse-ld=lld" XEPHER_LINKER_HAS_LLD)
     if(XEPHER_LINKER_HAS_LLD)
         add_link_options(-fuse-ld=lld)
