@@ -190,6 +190,32 @@ int buffer__switch_cb(const void *pointer, void *data,
             auto *self_user = weechat::user::search(new_account,
                                                     new_account->jid_device().data());
             new_channel->send_active(self_user);
+            // Read-marker repair: when WeeChat's line pruning
+            // (history.max_buffer_lines_number, default 4096) removes the
+            // marker line itself, first_line_not_read sticks at 1 — no
+            // separator is drawn and /window scroll_unread jumps to the
+            // very first line. Re-place the marker from our own pending
+            // displayed-marker queue (PMs), or clear the broken state
+            // (MUCs have no per-message count); core re-establishes the
+            // marker when the buffer is left again.
+            {
+                static struct t_hdata *hd_buffer = weechat_hdata_get("buffer");
+                static struct t_hdata *hd_lines = weechat_hdata_get("lines");
+                if (hd_buffer && hd_lines && new_channel->buffer)
+                {
+                    void *lines = weechat_hdata_pointer(hd_buffer, new_buffer, "lines");
+                    if (lines
+                        && weechat_hdata_integer(hd_lines, lines, "first_line_not_read"))
+                    {
+                        auto &bp = weechat::BufferPort::default_port_ref();
+                        if (!new_channel->unreads.empty())
+                            bp.set(new_buffer, "unread",
+                                   fmt::format("{}", new_channel->unreads.size()));
+                        else
+                            bp.set(new_buffer, "unread", "0");
+                    }
+                }
+            }
             // XEP-0333 dwell: the user is now viewing this buffer — arm the
             // timer that flushes pending <displayed/> markers once the
             // buffer has been open for look.displayed_delay seconds.
