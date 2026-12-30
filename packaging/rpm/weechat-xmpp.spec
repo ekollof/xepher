@@ -1,7 +1,7 @@
 %global debug_package %{nil}
 
 Name:           xepher
-Version:        1.2.0
+Version:        1.3.0
 Release:        1%{?dist}
 Summary:        Xepher — WeeChat plugin for XMPP/Jabber protocol
 
@@ -72,6 +72,15 @@ install -D -m 0755 xmpp.so %{buildroot}%{_libdir}/weechat/plugins/xmpp.so
 %{_libdir}/weechat/plugins/xmpp.so
 
 %changelog
+* Wed Dec 30 2026 Emiel Kollof <emiel@kollof.nl> - 1.3.0-1
+- Add /fetch-history to extend MAM history backwards from the checkpoint
+- Repair stuck unread marker after WeeChat line pruning (scroll_unread)
+- Hold live PMs until both per-chat and global MAM fetches finish
+- Abort worker curl transfers promptly on plugin unload (clean reload)
+- Fire config autoconnect once per read cycle; write missing pgp_keys
+- Faster MAM cache: backward load walk, allocation-free prune counting
+- Name occupant and reason in MUC 333 removal / presence error messages
+
 * Mon Dec 14 2026 Emiel Kollof <emiel@kollof.nl> - 1.2.0-1
 - Complete XEP-0045 client surface: /convert, registration approval
   (/register-approve|deny), /room-presence with persistence, join-history

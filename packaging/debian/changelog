@@ -1,3 +1,15 @@
+xepher (1.3.0-1) unstable; urgency=medium
+
+  * Add /fetch-history to extend MAM history backwards from the checkpoint.
+  * Repair stuck unread marker after WeeChat line pruning (scroll_unread).
+  * Hold live PMs until both per-chat and global MAM fetches finish.
+  * Abort worker curl transfers promptly on plugin unload (clean reload).
+  * Fire config autoconnect once per read cycle; write missing pgp_keys.
+  * Faster MAM cache: backward load walk, allocation-free prune counting.
+  * Name occupant and reason in MUC 333 removal / presence error messages.
+
+ -- Emiel Kollof <emiel@kollof.nl>  Wed, 30 Dec 2026 08:42:12 +0100
+
 xepher (1.2.0-1) unstable; urgency=medium
 
   * Complete XEP-0045 client surface: /convert, registration approval
