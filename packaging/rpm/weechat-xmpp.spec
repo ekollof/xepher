@@ -1,7 +1,7 @@
 %global debug_package %{nil}
 
 Name:           xepher
-Version:        1.3.0
+Version:        1.3.1
 Release:        1%{?dist}
 Summary:        Xepher — WeeChat plugin for XMPP/Jabber protocol
 
@@ -72,6 +72,10 @@ install -D -m 0755 xmpp.so %{buildroot}%{_libdir}/weechat/plugins/xmpp.so
 %{_libdir}/weechat/plugins/xmpp.so
 
 %changelog
+* Wed Dec 30 2026 Emiel Kollof <emiel@kollof.nl> - 1.3.1-1
+- Re-probe lld linker availability on every configure (avoid stale
+  cached probe result breaking links with "invalid linker name")
+
 * Wed Dec 30 2026 Emiel Kollof <emiel@kollof.nl> - 1.3.0-1
 - Add /fetch-history to extend MAM history backwards from the checkpoint
 - Repair stuck unread marker after WeeChat line pruning (scroll_unread)
