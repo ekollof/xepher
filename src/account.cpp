@@ -301,6 +301,44 @@ void weechat::account::cancel_channel_mam(std::string_view channel_id)
     });
 }
 
+namespace {
+
+// Timestamp carried by a held message: MAM forwarded <delay>, live
+// <delay>, or carbon forwarded <delay>. 0 when none is present; the
+// flush sort treats that as newest (a live message arriving now).
+[[nodiscard]] time_t deferred_message_timestamp(xmpp_stanza_t *stanza)
+{
+    const ::xmpp::StanzaView view(stanza);
+    if (const auto dispatch = ::xmpp::parse_mam_forwarded_dispatch(view);
+        dispatch && !dispatch->delay_stamp.empty())
+    {
+        if (const time_t ts = ::xmpp::parse_forward_delay_stamp(dispatch->delay_stamp); ts > 0)
+            return ts;
+    }
+    if (const auto delay = view.child("delay", "urn:xmpp:delay"); delay.valid())
+    {
+        if (const time_t ts = ::xmpp::parse_forward_delay_stamp(delay.attr_string("stamp")); ts > 0)
+            return ts;
+    }
+    for (const auto wrapper_name : {"received", "sent"})
+    {
+        const auto wrapper = view.child(wrapper_name, "urn:xmpp:carbons:2");
+        if (!wrapper.valid())
+            continue;
+        const auto forwarded = wrapper.child("forwarded", "urn:xmpp:forward:0");
+        const auto delay = forwarded.valid() ? forwarded.child("delay", "urn:xmpp:delay")
+                                             : ::xmpp::StanzaView{};
+        if (delay.valid())
+        {
+            if (const time_t ts = ::xmpp::parse_forward_delay_stamp(delay.attr_string("stamp")); ts > 0)
+                return ts;
+        }
+    }
+    return 0;
+}
+
+}  // namespace
+
 bool weechat::account::mam_ordering_fetch_active(std::string_view channel_id,
                                                   std::string_view result_query_id)
 {
@@ -326,13 +364,32 @@ bool weechat::account::defer_channel_mam_message(std::string_view channel_id,
 {
     if (!message || channel_id.empty())
         return false;
-    // Archive results are history, not live traffic: they must render
-    // immediately (dedup handles overlap with the other fetch). Holding
-    // a per-chat result envelope behind the global catch-up would flush
-    // it after already-queued live messages — live above older history.
     if (::xmpp::stanza_is_mam_result(::xmpp::StanzaView(message)))
-        return false;
-    if (!mam_ordering_fetch_active(channel_id, result_query_id))
+    {
+        // Per-chat archive results render immediately (dedup handles
+        // overlap with the other fetch). Global catch-up results wait
+        // while this channel's per-chat fetch is active: a global
+        // cursor page can hold only the newest messages and would
+        // otherwise print ahead of the per-chat window still replaying
+        // older history. Queued global results flush in timestamp
+        // order with any held live messages (see flush below).
+        const bool own_chat_result = std::ranges::any_of(mam_queries, [&](const auto &entry) {
+            const auto &[_, query] = entry;
+            return query.with == channel_id && query.id == result_query_id;
+        });
+        if (own_chat_result)
+            return false;
+        const bool chat_fetch_pending =
+            std::ranges::any_of(mam_queries, [&](const auto &entry) {
+                const auto &[_, query] = entry;
+                return query.with == channel_id;
+            }) || std::ranges::any_of(mam_deferred_pages, [&](const auto &page) {
+                return page.channel_id == channel_id;
+            });
+        if (!chat_fetch_pending)
+            return false;
+    }
+    else if (!mam_ordering_fetch_active(channel_id, result_query_id))
         return false;
     mam_deferred_messages[std::string(channel_id)].push_back({
         {xmpp_stanza_clone(message), xmpp_stanza_release}, is_carbon_copy});
@@ -352,9 +409,17 @@ void weechat::account::flush_channel_mam_messages(std::string_view channel_id)
     auto pending = mam_deferred_messages.extract(std::string(channel_id));
     if (pending.empty())
         return;
-    // The chat fetch has finished. Normal MAM dedup removes copies already
-    // rendered by it, leaving newer account-catchup results at the bottom.
-    std::ranges::for_each(pending.mapped(), [&](const auto &message) {
+    // All fetches for this channel have finished. Render the held
+    // queue in timestamp order (MAM delay stamps; unstamped live
+    // messages sort last as newest) so interleaved global/per-chat
+    // pages and live arrivals can never appear out of order. Normal
+    // MAM dedup removes copies already rendered by a completed fetch.
+    auto &queued = pending.mapped();
+    std::ranges::stable_sort(queued, {}, [](const deferred_mam_message &message) {
+        const time_t ts = deferred_message_timestamp(message.stanza.get());
+        return ts > 0 ? ts : std::numeric_limits<time_t>::max();
+    });
+    std::ranges::for_each(queued, [&](const auto &message) {
         connection.message_handler(message.stanza.get(), true, false, {}, {},
                                    message.is_carbon_copy);
     });

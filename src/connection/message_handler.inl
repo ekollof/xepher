@@ -963,9 +963,14 @@ bool weechat::connection::message_handler(xmpp_stanza_t *stanza, bool top_level,
 
     // Live PMs and offline deliveries can race older archive pages on reconnect.
     // Keep it behind the chat history, before consuming its OMEMO ratchet key.
+    // Pass the MAM result query id so global results can be sequenced
+    // behind this channel's per-chat fetch (see defer_channel_mam_message).
     if (!is_mam_replay
         && channel && channel->type == weechat::channel::chat_type::PM
-        && account.defer_channel_mam_message(channel->id, {}, stanza, is_carbon_copy))
+        && account.defer_channel_mam_message(
+               channel->id,
+               ::xmpp::mam_pubsub_query_id(inbound).value_or(""),
+               stanza, is_carbon_copy))
         return 1;
 
     // The archive may already have rendered a queued offline message. Dedup

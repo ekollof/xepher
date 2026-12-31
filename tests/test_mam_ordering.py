@@ -42,8 +42,15 @@ class MamOrdering(unittest.TestCase):
         history = self._exercise("global_first")
         for marker in ("GLOBAL_SEED", "CHAT_HISTORY", "LIVE_NEWER"):
             self.assertEqual(history.count(marker), 1, history)
-        self.assertLess(history.index("GLOBAL_SEED"), history.index("CHAT_HISTORY"), history)
-        self.assertLess(history.index("CHAT_HISTORY"), history.index("LIVE_NEWER"), history)
+        self.assertLess(history.index("CHAT_HISTORY"), history.index("GLOBAL_SEED"), history)
+        self.assertLess(history.index("GLOBAL_SEED"), history.index("LIVE_NEWER"), history)
+
+    def test_global_newest_page_waits_for_chat_window(self) -> None:
+        history = self._exercise("global_newest_first")
+        for marker in ("CHAT_HISTORY", "GLOBAL_NEWEST", "LIVE_NEWER"):
+            self.assertEqual(history.count(marker), 1, history)
+        self.assertLess(history.index("CHAT_HISTORY"), history.index("GLOBAL_NEWEST"), history)
+        self.assertLess(history.index("GLOBAL_NEWEST"), history.index("LIVE_NEWER"), history)
 
     def _exercise(self, scenario: str) -> str:
         if not self.weechat:
@@ -152,7 +159,11 @@ class MamOrdering(unittest.TestCase):
                                                 if chat_iq is not None and not sequence_done:
                                                     finish_chat_first()
                                             elif scenario == "global_first":
-                                                archive_for(global_iq, "seed", "GLOBAL_SEED", age_minutes=6)
+                                                archive_for(global_iq, "seed", "GLOBAL_SEED", age_minutes=4)
+                                            elif scenario == "global_newest_first":
+                                                if not live_sent:
+                                                    send(body("live", "LIVE_NEWER"))
+                                                    live_sent = True
                                         else:
                                             chat_iq = iq_id
                                             if scenario == "seed_first":
@@ -177,6 +188,12 @@ class MamOrdering(unittest.TestCase):
                                                 finish(global_iq)
                                                 archive_for(chat_iq, "older", "CHAT_HISTORY", age_minutes=5)
                                                 finish(chat_iq)
+                                                completed.set()
+                                            elif scenario == "global_newest_first":
+                                                archive_for(global_iq, "globalnewest", "GLOBAL_NEWEST", age_minutes=5)
+                                                archive_for(chat_iq, "older", "CHAT_HISTORY", age_minutes=6)
+                                                finish(chat_iq)
+                                                finish(global_iq)
                                                 completed.set()
                                     elif element.get("type") in ("get", "set"):
                                         send(f"<iq type='result' id={quoteattr(iq_id)}>"

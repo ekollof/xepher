@@ -430,6 +430,38 @@ void weechat::connection::run_post_connect_setup(bool resumed_session)
                     pm_jid, ex.what()));
             }
         }
+        else if (!resumed_session)
+        {
+            // Channel was pre-created before connect (init buffer restore):
+            // its constructor fetch was wiped by reset_mam_sync() above and
+            // the restore loop would otherwise never restart it, leaving
+            // live messages unheld while the global catch-up replays below
+            // them. Restart the fetch if nothing is in flight for it.
+            auto &ch = account.channels.at(pm_jid);
+            const bool fetch_active =
+                std::ranges::any_of(account.mam_queries, [&](const auto &entry) {
+                    return entry.second.with == pm_jid;
+                }) || std::ranges::any_of(account.mam_deferred_pages,
+                                          [&](const auto &page) {
+                                              return page.channel_id == pm_jid;
+                                          });
+            if (!fetch_active)
+            {
+                const time_t now = time(nullptr);
+                time_t start;
+                if (ch.last_mam_fetch > 0)
+                    start = ch.last_mam_fetch;
+                else
+                {
+                    const time_t fetch_days = weechat::config::instance
+                        ? static_cast<time_t>(weechat::config::instance->look.mam_fetch_days.integer())
+                        : 3;
+                    start = now - (fetch_days * 86400);
+                }
+                time_t end = now;
+                ch.fetch_mam(stanza::uuid(account.context).c_str(), &start, &end, nullptr);
+            }
+        }
     }
 
     // MUC occupancy is directed presence, independent of the c2s session.
